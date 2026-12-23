@@ -1,0 +1,11 @@
+/.tools/
+/work/
+/reports/
+/config.local.json
+*.img
+*.img.zst
+*.qcow2
+*.ipa
+*.p12
+*.mobileprovision
+*.mobiledevicepairing
