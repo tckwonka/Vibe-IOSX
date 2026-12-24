@@ -216,6 +216,13 @@ import WebKit
         await check("Übersicht: anderes Fenster wählen") {
             let old = d.stack.front?.id; d.toggleOverview(); key("ArrowRight"); key("Enter"); if d.stack.front?.id == old { throw Miss(s: "Fenster nicht gewechselt") }
         }
+        await check("Schreibtische: wechseln und Fenster mitnehmen") {
+            guard let id = d.stack.front?.id else { throw Miss(s: "kein Fenster") }
+            key("ArrowRight", .control); try same(d.stack.space, 1); if d.front != nil { throw Miss(s: "Schreibtisch 2 nicht leer") }
+            key("ArrowLeft", .control); try same(d.stack.front?.id, id, "vorderstes"); key("ArrowRight", [.control, .shift]); try same(d.stack.front?.id, id, "mitgenommen")
+            key("ArrowLeft", .control); if d.stack.front?.id == id { throw Miss(s: "Fenster noch auf 1") }
+            d.raise(id); try same(d.stack.space, 1, "folgt dem Fenster"); key("ArrowLeft", [.control, .shift]); try same(d.stack.space, 0)
+        }
         await check("Web-App: eigenes Fenster ohne Tabs") {
             d.launch(webApp: [base, "Probe"]); try await until("lädt", 15) { web.url != nil && !web.isLoading }
             try same(browser.title, "Probe"); let n = d.stack.windows.count; d.launch(webApp: [base, "Probe"]); try same(d.stack.windows.count, n, "Fenster")

@@ -14,11 +14,13 @@ Kein macOS und kein Nachbau davon. Andere iPhone-Apps kann iOS in den Fenstern n
 | Fenster anordnen | an den Rand ziehen | ⌃⌥ und Pfeile |
 | Fenster wechseln, Vollbild | Menü „Fenster“ | ⌥Tab, ⌃⌘F |
 | Alles suchen, rechnen | Lupe im Dock | ⌃Leertaste oder ⌥Leertaste |
+| Vier Schreibtische | Menü „Schreibtisch“ | ⌃← ⌃→, mit ⇧ kommt das Fenster mit |
 | Alle Fenster zeigen | Menü „VibeDesk“ | ⌃↑ oder F3 |
 
 - **Text:** Kopieren gilt für das ganze iPhone, in beide Richtungen.
 - **Dateien:** „Vom iPhone holen“ und „An iPhone-App senden“ in „Dateien“. Aus anderen Apps über „Teilen“, VibeDesk. Der Ordner „Dokumente“ erscheint auch in der iPhone-App „Dateien“. Ordner aus iCloud Drive oder von einem USB-Stick lassen sich einbinden.
 - **Dateien ziehen:** in Ordner, in den Papierkorb und auf Webseiten zum Hochladen (bis 60 MB). ZIP packen und entpacken über den Rechtsklick, ⌘F sucht im Ordner.
+- **Zuletzt Kopiertes:** ⇧⌘V zeigt die letzten 15 Texte, die im Desktop kopiert wurden. Sie bleiben nur im Arbeitsspeicher.
 - **Webseite als App:** Browser-Menü, „Als App ins Dock“.
 - **Werbung:** Eine kleine eingebaute Liste sperrt bekannte Werbedienste, abschaltbar in den Einstellungen.
 - **Passwörter, Passkeys, Datumsfelder:** „Auf dem iPhone bedienen“ holt die Webseite zum direkten Berühren aufs iPhone.

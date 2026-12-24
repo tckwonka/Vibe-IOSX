@@ -145,7 +145,7 @@ final class DesktopView: UIView {
     private func arrange() {
         for w in stack.windows {
             guard let v = views[w.id] else { continue }
-            v.isHidden = w.minimized
+            v.isHidden = !stack.isVisible(w)
             let f = fullscreen == w.id ? bounds : stack.frame(of: w.id, in: area)
             if v.frame != f { v.frame = f }
         }
@@ -181,6 +181,7 @@ final class DesktopView: UIView {
             bar.addSubview(b); barButtons.append(b)
         }
         add("VibeDesk") { [weak self] in self?.systemMenu() ?? [] }
+        defer { add("Schreibtisch \(stack.space + 1)") { [weak self] in self?.spaceMenu() ?? [] } }
         guard let f = stack.front, let app = DeskApp(rawValue: f.app) else { return }
         add(app.name) { [weak self] in self?.appMenu(app, f.id) ?? [] }
         for (i, m) in (front?.menus ?? []).enumerated() { add(m.title) { [weak self] in self?.front?.menus[safe: i]?.items ?? [] } }
@@ -192,7 +193,20 @@ final class DesktopView: UIView {
          MenuItem(title: "Zuletzt Kopiertes", shortcut: "⇧⌘V") { [weak self] in DispatchQueue.main.async { self?.showClips() } },
          MenuItem(title: "Bildschirmfoto") { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self?.screenshot() } }, .separator,
          MenuItem(title: "Einstellungen …") { [weak self] in self?.launchSingle(.settings) },
-         MenuItem(title: "Alle Fenster ablegen") { [weak self] in guard let self else { return }; for w in self.stack.windows { self.minimize(w.id) } }]
+         MenuItem(title: "Alle Fenster ablegen") { [weak self] in guard let self else { return }; for w in self.stack.windows where self.stack.isHere(w) { self.minimize(w.id) } }]
+    }
+    private func spaceMenu() -> [MenuItem] {
+        let all = 0..<WindowStack.spaces
+        func count(_ i: Int) -> String { let n = stack.windows.filter { ($0.space ?? 0) == i }.count; return n == 0 ? "leer" : n == 1 ? "1 Fenster" : "\(n) Fenster" }
+        var m = all.map { i in MenuItem(title: "Schreibtisch \(i + 1)", shortcut: count(i), isOn: i == stack.space) { [weak self] in self?.showSpace(i) } }
+        if let f = stack.front { m += [.separator] + all.filter { $0 != stack.space }.map { i in MenuItem(title: "Fenster auf Schreibtisch \(i + 1) legen") { [weak self] in self?.showSpace(i, taking: f.id) } } }
+        return m
+    }
+    /// Wechselt den Schreibtisch, auf Wunsch mit einem Fenster im Gepaeck.
+    func showSpace(_ i: Int, taking id: UUID? = nil) {
+        if let fullscreen { setFullscreen(fullscreen, false) }
+        if let id { stack.move(id, to: i); if let v = views[id] { windowLayer.bringSubviewToFront(v) } } else { stack.space = i }
+        arrange(); focusFront()
     }
     private func appMenu(_ app: DeskApp, _ id: UUID) -> [MenuItem] {
         [MenuItem(title: "Neues Fenster", isEnabled: app != .settings) { [weak self] in self?.open(app) },
@@ -269,7 +283,7 @@ final class DesktopView: UIView {
         if overview != nil { closeOverview(); return }
         guard dialog == nil else { return }
         dismissMenu(); closeLauncher()
-        let shots = stack.windows.reversed().compactMap { w -> (id: UUID, title: String, view: UIView)? in
+        let shots = stack.windows.reversed().filter(stack.isHere).compactMap { w -> (id: UUID, title: String, view: UIView)? in
             guard let v = views[w.id] else { return nil }
             let hidden = v.isHidden
             v.isHidden = false
@@ -356,7 +370,7 @@ final class DesktopView: UIView {
         var v = hitTest(p, with: nil)
         // Der Rand eines Fensters greift ein paar Punkte weiter als das Bild
         if menu == nil, dialog == nil, launcher == nil, overview == nil, fullscreen == nil, !bar.frame.contains(p), !(dock.frame.contains(p)) {
-            for w in stack.windows.reversed() where !w.minimized {
+            for w in stack.windows.reversed() where stack.isVisible(w) {
                 guard let view = views[w.id] else { continue }
                 if !WindowStack.edges(at: p, of: view.frame).isEmpty { return view }
                 if view.frame.contains(p) { break }
@@ -444,7 +458,11 @@ final class DesktopView: UIView {
             if m == .command, k.key == "m" { minimize(id); return }
             if m == [.control, .command], k.key.lowercased() == "f" { toggleFullscreen(id); return }
         }
-        if k.key == "Tab", m.contains(.option) { if let back = stack.windows.first { raise(back.id) }; return }
+        if k.key == "Tab", m.contains(.option) { if let back = stack.windows.first(where: stack.isHere) { raise(back.id) }; return }
+        if m.contains(.control), m.subtracting(.shift) == .control, k.key == "ArrowLeft" || k.key == "ArrowRight" {
+            showSpace(stack.space + (k.key == "ArrowLeft" ? -1 : 1), taking: m.contains(.shift) ? stack.front?.id : nil)
+            return
+        }
         guard let f = front else { return }
         if k.isShortcut("v", shift: true) { showClips(); return }
         if k.isShortcut("c") { f.copy(cut: false) }

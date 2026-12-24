@@ -163,4 +163,19 @@ final class DeskCoreTests: XCTestCase {
         XCTAssertThrowsError(try ZipArchive(Data(base64Encoded: "UEsDBBQAAAAAAIZNmF2DFtyMAQAAAAEAAAAJAAAAYS8uLi8uLi9ieFBLAQIUAxQAAAAAAIZNmF2DFtyMAQAAAAEAAAAJAAAAAAAAAAAAAACAAQAAAABhLy4uLy4uL2JQSwUGAAAAAAEAAQA3AAAAKAAAAAAA")!)); XCTAssertThrowsError(try ZipArchive(Data("kein zip, aber lang genug fuer das Ende".utf8)))
         for n in stride(from: 0, to: z.data.count, by: 7) { if let half = try? ZipArchive(z.data.prefix(n)) { for e in half.entries { _ = try? half.packed(e) } } }
     }
+
+    func testSpaces() throws {
+        let area = CGRect(x: 0, y: 28, width: 1920, height: 980)
+        var s = WindowStack()
+        let a = s.open("a", size: CGSize(width: 500, height: 400), in: area).id
+        s.space = 1; XCTAssertNil(s.front)
+        let b = s.open("b", size: CGSize(width: 500, height: 400), in: area).id
+        XCTAssertEqual(s.front?.id, b)
+        s.raise(a); XCTAssertEqual(s.space, 0); XCTAssertEqual(s.front?.id, a)
+        s.move(a, to: 1); XCTAssertEqual(s.front?.id, a); s.space = 9; XCTAssertEqual(s.space, WindowStack.spaces - 1)
+        XCTAssertEqual(try JSONDecoder().decode(WindowStack.self, from: JSONEncoder().encode(s)), s)
+        // Sitzung aus einer Fassung ohne Schreibtische
+        let old = #"{"windows":[{"id":"\#(UUID().uuidString)","app":"x","frame":[[0,0],[400,300]],"minimized":false,"payload":{}}]}"#
+        XCTAssertEqual(try JSONDecoder().decode(WindowStack.self, from: Data(old.utf8)).front?.app, "x")
+    }
 }

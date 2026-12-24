@@ -42,6 +42,8 @@ struct WindowState: Codable, Equatable, Identifiable {
     var frame: CGRect
     var tile: Tile?
     var minimized = false
+    /// Schreibtisch, auf dem es liegt. nil in aelteren Sitzungen, gilt als der erste.
+    var space: Int?
     /// Was das Programm zum Wiederherstellen braucht (Adressen, Dateipfad).
     var payload: [String: String] = [:]
 }
@@ -52,7 +54,16 @@ struct WindowStack: Codable, Equatable {
     static let titleBar: CGFloat = 34
     private(set) var windows: [WindowState] = []
 
-    var front: WindowState? { windows.last { !$0.minimized } }
+    static let spaces = 4
+    private var current: Int?
+    /// Der gezeigte Schreibtisch, ab 0.
+    var space: Int { get { current ?? 0 } set { current = min(max(0, newValue), Self.spaces - 1) } }
+    func isHere(_ w: WindowState) -> Bool { (w.space ?? 0) == space }
+    func isVisible(_ w: WindowState) -> Bool { !w.minimized && isHere(w) }
+
+    var front: WindowState? { windows.last(where: isVisible) }
+    /// Nimmt das Fenster mit auf einen anderen Schreibtisch.
+    mutating func move(_ id: UUID, to s: Int) { space = s; let n = space; update(id) { $0.space = n }; raise(id) }
     subscript(id: UUID) -> WindowState? { windows.first { $0.id == id } }
 
     mutating func update(_ id: UUID, _ change: (inout WindowState) -> Void) {
@@ -64,14 +75,14 @@ struct WindowStack: Codable, Equatable {
         let w = min(size.width, area.width), h = min(size.height, area.height)
         var origin = CGPoint(x: area.minX + ((area.width - w) / 2).rounded(), y: area.minY + ((area.height - h) / 3).rounded())
         // Versetzt oeffnen, solange dort schon eines liegt
-        while windows.contains(where: { !$0.minimized && abs($0.frame.minX - origin.x) < 4 && abs($0.frame.minY - origin.y) < 4 }) {
+        while windows.contains(where: { isVisible($0) && abs($0.frame.minX - origin.x) < 4 && abs($0.frame.minY - origin.y) < 4 }) {
             origin.x += 28; origin.y += 28
             if origin.x + w > area.maxX || origin.y + h > area.maxY {
                 origin = CGPoint(x: area.minX + CGFloat(windows.count % 7) * 11, y: area.minY + CGFloat(windows.count % 5) * 9)
                 break
             }
         }
-        let state = WindowState(app: app, frame: CGRect(origin: origin, size: CGSize(width: w, height: h)), payload: payload)
+        let state = WindowState(app: app, frame: CGRect(origin: origin, size: CGSize(width: w, height: h)), space: space, payload: payload)
         windows.append(state)
         return state
     }
@@ -83,6 +94,7 @@ struct WindowStack: Codable, Equatable {
         var w = windows.remove(at: i)
         w.minimized = false
         windows.append(w)
+        space = w.space ?? 0
     }
 
     mutating func minimize(_ id: UUID) { update(id) { $0.minimized = true } }
