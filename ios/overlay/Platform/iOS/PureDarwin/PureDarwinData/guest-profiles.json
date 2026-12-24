@@ -9,5 +9,16 @@
     "rawSha256": "52c6f6b67cedbbdb855f596346e07787d203220f37aa6c99675d04825d8e41b2",
     "sessionTemplate": "session-puredarwin-minimal-2026.12.1.qcow2",
     "configTemplate": "config-puredarwin-minimal-2026.12.1.plist"
+  },
+  {
+    "id": "puredarwin-desktop-2026.12.1",
+    "name": "PureDarwin Desktop",
+    "version": "2026.12.1",
+    "fileName": "puredarwin-desktop-2026.12.1.qcow2",
+    "sha256": "51acf133870daee95009e3b936c722eac2859e75453907ae32495195f2af518b",
+    "size": 515244032,
+    "rawSha256": "92462f82b4f4da3e50641bdeb944f7b23b144f0845e2d1b9f583722fe9ed1555",
+    "sessionTemplate": "session-puredarwin-desktop-2026.12.1.qcow2",
+    "configTemplate": "config-puredarwin-desktop-2026.12.1.plist"
   }
 ]

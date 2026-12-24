@@ -55,23 +55,34 @@ final class PureDarwinUITests: XCTestCase {
         let start = element("pd.start", timeout: 180)
         snapshot("installed")
         start.tap()
-        var shown = 0
-        for i in 1...18 {
+        var shown = 0, last = 0, same = 0
+        for i in 1...30 {
             sleep(10)
             snapshot(String(format: "boot-%03d", i * 10))
             XCTAssertEqual(app.state, .runningForeground)
             shown = guestPixels()
-            if shown > 20_000 && i >= 9 { break }
+            // fertig gebootet: das Bild ist da und aendert sich 40 Sekunden lang nicht mehr
+            same = shown == last ? same + 1 : 0
+            last = shown
+            if shown > 20_000 && i >= 12 && same >= 4 { break }
         }
         XCTAssertGreaterThan(shown, 20_000, "Der Gast zeigt kein Bild")
         // Bildschirmtastatur der App: der Befehl und seine Ausgabe muessen auf dem Bild des Gasts erscheinen
         let keyboard = app.buttons.matching(NSPredicate(format: "label IN %@", ["Keyboard", "Tastatur"])).firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "Tastaturknopf fehlt")
         keyboard.tap()
-        sleep(3)
+        // Einfuehrung der iOS-Tastatur auf frischen Simulatoren
+        let intro = app.buttons.matching(NSPredicate(format: "label IN %@", ["Continue", "Fortfahren", "Weiter"])).firstMatch
+        if intro.waitForExistence(timeout: 5) { intro.tap() }
+        sleep(2)
         snapshot("tastatur")
         let before = guestPixels()
-        app.typeText("ls -la /System/Library /usr\n")
+        for key in ["l", "s"] {
+            let cap = app.keyboards.keys.matching(NSPredicate(format: "label ==[c] %@", key)).firstMatch
+            XCTAssertTrue(cap.waitForExistence(timeout: 5), "Taste \(key) fehlt")
+            cap.tap()
+        }
+        app.keyboards.buttons["Return"].firstMatch.tap()
         sleep(8)
         snapshot("getippt")
         XCTAssertNotEqual(guestPixels(), before, "Eingabe veraendert das Bild nicht")

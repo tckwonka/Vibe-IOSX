@@ -44,6 +44,7 @@ xc test-without-building -resultBundlePath "$OUT/unit.xcresult" -only-testing:UT
 xcrun simctl boot "$UDID" 2>/dev/null; xcrun simctl bootstatus "$UDID" >/dev/null; xcrun simctl uninstall "$UDID" "$ID"
 if [ -n "$GUEST" ]; then
   xcrun simctl install "$UDID" "$APP"
+  xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
   DOCS="$(xcrun simctl get_app_container "$UDID" "$ID" data)/Documents"; mkdir -p "$DOCS"; cp "$GUEST" "$DOCS/"
   xc test-without-building -resultBundlePath "$OUT/guest.xcresult" -only-testing:UTMUITests-iOS/PureDarwinUITests/testGuestBoots \
     > "$OUT/sim-guest.log" 2>&1 || RC=1
