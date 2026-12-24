@@ -47,6 +47,10 @@ Jeder Eintrag trennt Upstream-Angabe, eigenen Test und Annahme.
 - Fehlversuch: Ohne LLVM stürzt das Anmeldefenster ab, weil Mesa `libLLVM.dylib` lädt. LLVM bleibt drin.
 - Eigener Patch (`scripts/guest-patches`): Die Programme setzen Tottasten nicht zusammen, die Zeichen ~, ^ und Gravis kamen nicht an. Jetzt gilt die deutsche Mac-Belegung ohne Tottasten.
 - **Abnahme in QEMU auf dem PC: PASS** (`scripts/desktop_test.py --german`, Image `92462f82…1555`): Anmeldebild nach 71 s, Desktop nach Passwortvergabe, Datei in nano mit Umlauten, @, €, Klammern und den übrigen Sonderzeichen byteweise gleich, Ausschalten über das Menü, zweiter Start, Datei ergänzt und nach dem Ausschalten im Dateisystem gefunden. Nach der Anmeldung sind bei 2 GB rund 1,2 GB frei.
+- Dieselbe Abnahme mit dem verpackten Image `51acf133…518b`: PASS auch mit 1,5 GB und mit 1 GB Speicher. Mit 1 GB bleiben nur rund 190 MB frei, die App bleibt bei 2 GB.
+- Von Hand über QEMU-Eingaben geprüft, an Bildern abgelesen: Texteditor mit „Grüße @“, Kopieren und Einfügen mit Befehl+C und Befehl+V, Rechtsklickmenü und Mausrad gehen.
+- **FAIL: Fenster ziehen.** Das Fenster folgt nur der ersten Bewegung. Laut Quelltext führt der Gast einen gemeinsamen Tastenzustand für Tablet und Maus. UTM gibt ihm beide Geräte, und QEMU schickt die Taste an das eine und die Bewegung an das andere. Jede Bewegung wirkt dann wie Loslassen. Korrektur: `scripts/guest-patches/0002`, noch nicht gebaut und nicht getestet.
+- Die Uhr im Gast geht eine Stunde nach, weil das Image auf UTC steht. Korrektur: `0003`, ebenfalls noch nicht gebaut.
 - Das offizielle ARM64-Image für das ThinkPad X13s startet in QEMU nicht (Kernel bleibt sofort stehen) und taugt nicht als Ersatz.
 
 ## 24.12.2026 · Tastatur der App
