@@ -1,6 +1,6 @@
 # PureDarwin auf dem iPhone
 
-Projektauftrag und Arbeitsregeln. Der ursprüngliche Text vom 22.12.2026 steht in der Git-Historie (Commit fd2a719).
+Projektauftrag und Arbeitsregeln. Der ursprüngliche Text vom 22.12.2026 steht in der Git-Historie (Commit cc28dc9).
 Messungen, Quellen und Entscheidungen stehen in [RESEARCH.md](RESEARCH.md), die Bedienung in [README.md](README.md).
 
 ## Ziel
