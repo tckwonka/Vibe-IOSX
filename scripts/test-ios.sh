@@ -4,7 +4,8 @@
 set -uo pipefail
 WORK=$1; mkdir -p "$2"; OUT=$(cd "$2" && pwd); GUEST=${3:-}; ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # ENGINE=tcti nimmt die Engine ohne JIT, die auch in der IPA "se" steckt
-[ "${ENGINE:-jit}" = tcti ] && export QEMU_FROM=ios_simulator-tci
+SKIP=
+[ "${ENGINE:-jit}" = tcti ] && export QEMU_FROM=ios_simulator-tci && SKIP=-skip-testing:UTMTests-iOS/QemuArgumentsTests/testSplitWxFollowsJitEntitlement  # split-wx kennt sie nicht
 "$ROOT/scripts/prepare-ios.sh" ios_simulator "$WORK" || exit 1
 cd "$WORK"
 UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -42,7 +43,7 @@ ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
 xc test-without-building -resultBundlePath "$OUT/ui.xcresult" -only-testing:UTMUITests-iOS/PureDarwinUITests/testHomeScreenAndAdvancedSettings \
   > "$OUT/sim-ui.log" 2>&1 || RC=1
 xc test-without-building -resultBundlePath "$OUT/unit.xcresult" -only-testing:UTMTests-iOS/PureDarwinTests \
-  -only-testing:UTMTests-iOS/QemuArgumentsTests > "$OUT/sim-test.log" 2>&1 || RC=1
+  -only-testing:UTMTests-iOS/QemuArgumentsTests $SKIP > "$OUT/sim-test.log" 2>&1 || RC=1
 xcrun simctl boot "$UDID" 2>/dev/null; xcrun simctl bootstatus "$UDID" >/dev/null; xcrun simctl uninstall "$UDID" "$ID"
 if [ -n "$GUEST" ]; then
   xcrun simctl install "$UDID" "$APP"
@@ -50,10 +51,13 @@ if [ -n "$GUEST" ]; then
   DOCS="$(xcrun simctl get_app_container "$UDID" "$ID" data)/Documents"; mkdir -p "$DOCS"; cp "$GUEST" "$DOCS/"
   xc test-without-building -resultBundlePath "$OUT/guest.xcresult" -only-testing:UTMUITests-iOS/PureDarwinUITests/testGuestBoots \
     > "$OUT/sim-guest.log" 2>&1 || RC=1
+  xcrun simctl terminate "$UDID" "$ID"; sleep 3
+  xc test-without-building -resultBundlePath "$OUT/resume.xcresult" -only-testing:UTMUITests-iOS/PureDarwinUITests/testGuestResumes \
+    > "$OUT/sim-resume.log" 2>&1 || RC=1
   DOCS="$(xcrun simctl get_app_container "$UDID" "$ID" data)/Documents"
   cp "$DOCS"/PureDarwin.utm/Data/debug.log "$OUT/guest-qemu.log" 2>/dev/null; ls -la "$DOCS" "$DOCS/PureDarwin.utm/Data" > "$OUT/guest-files.txt" 2>&1
 fi
-for r in ui unit guest; do
+for r in ui unit guest resume; do
   [ -d "$OUT/$r.xcresult" ] || continue
   xcrun xcresulttool export attachments --path "$OUT/$r.xcresult" --output-path "$OUT/$r-bilder" >/dev/null 2>&1
   xcrun xcresulttool get test-results summary --path "$OUT/$r.xcresult" > "$OUT/$r-summary.json" 2>/dev/null
@@ -61,24 +65,28 @@ for r in ui unit guest; do
 done
 if [ -n "$GUEST" ]; then
   # Text im letzten Bild vor und nach dem Tippen: Eingabezeile da, Befehl und Antwort erst danach, kein Neustart
-  python3 - "$OUT/guest-bilder" > "$OUT/bilder.txt" <<'PY'
+  python3 - "$OUT/guest-bilder" "$OUT/resume-bilder" > "$OUT/bilder.txt" <<'PY'
 import json, os, sys
-d = sys.argv[1]
-shots = {a["suggestedHumanReadableName"].split("_")[0]: a["exportedFileName"] for t in json.load(open(d + "/manifest.json")) for a in t["attachments"]}
-print(os.path.join(d, max((n, f) for n, f in shots.items() if n.startswith("boot-"))[1]))
-print(os.path.join(d, shots["getippt"]))
-print(os.path.join(d, shots.get("fortgesetzt", "fehlt")))
+shots = {}
+for d in filter(os.path.isdir, sys.argv[1:]):
+    for t in json.load(open(d + "/manifest.json")):
+        for a in t["attachments"]: shots[a["suggestedHumanReadableName"].split("_")[0]] = os.path.join(d, a["exportedFileName"])
+print(max(((n, f) for n, f in shots.items() if n.startswith("boot-")), default=("", "fehlt"))[1])
+print(shots.get("getippt", "fehlt"))
+print(shots.get("fortgesetzt", "fehlt"))
 PY
   { read -r BEFORE; read -r AFTER; read -r RESUMED; } < "$OUT/bilder.txt"
+  # Antwort von id. Den Anfang der Zeile (uid=0) liest tesseract nicht zuverlaessig.
+  ANSWER="gid=.?[0O].?wheel.*groups="
   tesseract "$BEFORE" "$OUT/text-vorher" --psm 6 2>/dev/null && tesseract "$AFTER" "$OUT/text-nachher" --psm 6 2>/dev/null || RC=1
-  if grep -q "Darwin/arm64" "$OUT/text-vorher.txt" && ! grep -q "uid=" "$OUT/text-vorher.txt" && grep -qE "uid=.?[0O].*wheel" "$OUT/text-nachher.txt"; then
+  if grep -q "Darwin/arm64" "$OUT/text-vorher.txt" && ! grep -q "gid=" "$OUT/text-vorher.txt" && grep -qE "$ANSWER" "$OUT/text-nachher.txt"; then
     echo "PASS Bildschirmtastatur: der Gast beantwortet den getippten Befehl id"
   else
     echo "FAIL Bildschirmtastatur: keine Antwort auf id im Bild"; tail -5 "$OUT/text-nachher.txt"; RC=1
   fi
   # Nach dem Fortsetzen steht die alte Ausgabe noch da; ein Neustart haette sie geloescht
   tesseract "$RESUMED" "$OUT/text-fortgesetzt" --psm 6 2>/dev/null
-  if grep -qE "uid=.?[0O].*wheel" "$OUT/text-fortgesetzt.txt" 2>/dev/null; then
+  if grep -qE "$ANSWER" "$OUT/text-fortgesetzt.txt" 2>/dev/null; then
     echo "PASS Fortsetzen: die Ausgabe von vorher steht nach dem Beenden der App noch da"
   else
     echo "FAIL Fortsetzen: alte Ausgabe fehlt im Bild"; RC=1

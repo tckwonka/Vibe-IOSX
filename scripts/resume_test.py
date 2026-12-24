@@ -56,8 +56,10 @@ try:
     text(g, " und danach", True); key(g, "ctrl", "o"); settle(g, 1); key(g, "ret"); settle(g, 2); key(g, "ctrl", "x"); settle(g, 2)
     seen, _ = g.run("cat /Users/user/offen.txt"); report("editor", "Satz vor dem Speichern und danach" in seen, seen.strip()[-60:])
     g.screenshot(out / "ende.png")
-    seen, _ = g.run("date +%s"); now = [int(x) for x in seen.split() if x.isdigit() and len(x) == 10]
-    print("INFO  Uhr im Gast weicht ab um", round(now[-1] - time.time()) if now else "?", "s")
+    settle(g, 45 - min(45, time.time() - g.start))  # der Gast gleicht seine Uhr alle paar Sekunden ab
+    seen, _ = g.run("date +%s; date +%Z"); now = [int(x) for x in seen.split() if x.isdigit() and len(x) == 10]
+    off = round(now[-1] - time.time()) if now else None
+    report("uhr", off is not None and abs(off) <= 6, f"Abweichung {off} s, Zeitzone {seen.split()[-1] if seen.split() else '?'}")
     for x, y in ((18, 13), (57, 187)):  # Systemmenue, Ausschalten
         move(g, x / 1280, y / 800); settle(g, 1); button(g, "left", True); button(g, "left", False); settle(g, 2)
     end = time.time() + 90

@@ -1,0 +1,74 @@
+diff --git a/src/Kernel/Extensions/PDArmPlatformExpert/PDArmPlatformExpert.cpp b/src/Kernel/Extensions/PDArmPlatformExpert/PDArmPlatformExpert.cpp
+index 20f3c2b1..a52531e5 100644
+--- a/src/Kernel/Extensions/PDArmPlatformExpert/PDArmPlatformExpert.cpp
++++ b/src/Kernel/Extensions/PDArmPlatformExpert/PDArmPlatformExpert.cpp
+@@ -19,6 +19,9 @@
+ #include "PDSun60iDVFS.h"
+ #include "PDSun60iSDIO.h"
+ 
++// kern/clock.h shows this one to the kernel only
++extern "C" void clock_set_calendar_microtime(clock_sec_t secs, clock_usec_t microsecs);
++
+ class PDArmPlatformExpert : public IODTPlatformExpert
+ {
+ 	OSDeclareDefaultStructors(PDArmPlatformExpert)
+@@ -29,6 +32,7 @@ private:
+ 	IOMemoryMap *fRTCMap;
+ 	volatile uint32_t *fRTC;
+ 	thread_call_t fRTCPublish;
++	thread_call_t fRTCWatch;
+ 	// pdtime=SECONDS on boards without an rtc driver: the calendar at boot, counted on from uptime
+ 	long fBootSecs;
+ 
+@@ -52,6 +56,7 @@ protected:
+ 	void publishBcm283xFramebuffer(void);
+ 	void startQemuRTC(void);
+ 	static void publishRTC(thread_call_param_t self, thread_call_param_t);
++	static void watchRTC(thread_call_param_t self, thread_call_param_t);
+ 	void publishSocNubs(void);
+ 	void publishBusNubs(IORegistryEntry *bus);
+ };
+@@ -284,6 +289,31 @@ PDArmPlatformExpert::publishRTC(thread_call_param_t self, thread_call_param_t)
+ 	PDArmPlatformExpert *pe = (PDArmPlatformExpert *)self;
+ 
+ 	pe->publishResource("IORTC", pe);
++	pe->fRTCWatch = thread_call_allocate(&PDArmPlatformExpert::watchRTC, pe);
++	if (pe->fRTCWatch != NULL) {
++		uint64_t deadline;
++
++		// the kernel sets the calendar from this clock first
++		clock_interval_to_deadline(30, kSecondScale, &deadline);
++		thread_call_enter_delayed(pe->fRTCWatch, deadline);
++	}
++}
++
++// A virtual machine that is saved and loaded again gets no wake event, but its PL031 has moved on
++// with the host clock. Setting the calendar also sets the PL031, so otherwise the two agree
++void
++PDArmPlatformExpert::watchRTC(thread_call_param_t self, thread_call_param_t)
++{
++	PDArmPlatformExpert *pe = (PDArmPlatformExpert *)self;
++	clock_sec_t secs, rtc = pe->fRTC[PD_PL031_DR];
++	clock_usec_t usecs;
++	uint64_t deadline;
++
++	clock_get_calendar_microtime(&secs, &usecs);
++	if (rtc > secs + 5)
++		clock_set_calendar_microtime(rtc, 0);
++	clock_interval_to_deadline(5, kSecondScale, &deadline);
++	thread_call_enter_delayed(pe->fRTCWatch, deadline);
+ }
+ 
+ long
+diff --git a/src/Kernel/xnu/config/Private.exports b/src/Kernel/xnu/config/Private.exports
+index 0c3a5187..3264b923 100644
+--- a/src/Kernel/xnu/config/Private.exports
++++ b/src/Kernel/xnu/config/Private.exports
+@@ -1324,6 +1324,7 @@ _lck_rw_sleep_with_inheritor
+ _wakeup_one_with_inheritor
+ _wakeup_all_with_inheritor
+ _change_sleep_inheritor
++_clock_set_calendar_microtime
+ _lck_rw_assert
+ _lck_rw_gate_init
+ _lck_rw_gate_destroy

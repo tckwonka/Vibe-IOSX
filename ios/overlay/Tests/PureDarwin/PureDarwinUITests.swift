@@ -91,10 +91,13 @@ final class PureDarwinUITests: XCTestCase {
         sleep(3)
         snapshot("getippt")
 
-        // In den Hintergrund: die App speichert die Sitzung. Danach beenden und fortsetzen.
+        // In den Hintergrund: die App speichert die Sitzung. scripts/test-ios.sh beendet sie danach.
         XCUIDevice.shared.press(.home)
         sleep(45)
-        app.terminate()
+    }
+
+    /// Laeuft nach testGuestBoots mit einer frisch gestarteten App.
+    func testGuestResumes() throws {
         launch(reset: false)
         let resume = element("pd.start")
         snapshot("gespeichert")

@@ -1,3 +1,16 @@
+diff --git a/nix/arm64.nix b/nix/arm64.nix
+index 27b1048b..a3ad4ff4 100644
+--- a/nix/arm64.nix
++++ b/nix/arm64.nix
+@@ -2134,7 +2134,7 @@ EOF
+   imageExtraPackagesArm64VirtFull = imageExtraPackagesArm64Nox
+     ++ [ securityArm64Build symptomReporterArm64Build systemConfigurationArm64Build sudoArm64Build ]
+     ++ imageExtraPackagesArm64Tools ++ utilityAppArm64Builds ++ argonDesktopRootExtrasArm64
+-    ++ (with pdArm64; [ less vim unzip bzip2 ]);
++    ++ (with pdArm64; [ less vim unzip bzip2 tzdata ]);
+   # the Argon session as image-wayland has it: neuswc with pdwm, the AppKit apps and org.puredarwin.argon
+   argonDesktopArm64Packages = with pdArm64; [
+     localeData foundation freetype2 fontconfig libpng libjpeg zlib
 diff --git a/nix/pd/packages.nix b/nix/pd/packages.nix
 index 3c7048a7..54bf0470 100644
 --- a/nix/pd/packages.nix
