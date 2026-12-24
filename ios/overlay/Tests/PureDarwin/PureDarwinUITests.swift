@@ -103,7 +103,7 @@ final class PureDarwinUITests: XCTestCase {
         let paste = app.buttons.matching(NSPredicate(format: "label IN %@", ["Paste", "Einfügen", "Einsetzen"])).firstMatch
         XCTAssertTrue(paste.waitForExistence(timeout: 5), "Knopf zum Einfuegen fehlt")
         paste.tap()
-        sleep(15)
+        sleep(30)
         app.keyboards.buttons["Return"].firstMatch.tap()
         sleep(15)
         // Ohne Tastatur ist die ganze Konsole zu sehen. Den Text darauf prueft scripts/test-ios.sh,

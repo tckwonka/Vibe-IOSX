@@ -216,6 +216,9 @@ final class PureDarwinTests: XCTestCase {
         XCTAssertEqual(String(decoding: list, as: UTF8.self), "a.txt\n")
         let (_, refused) = try await session.data(from: URL(string: "http://127.0.0.1:48721/falsch/list")!)
         XCTAssertEqual((refused as? HTTPURLResponse)?.statusCode, 403)
+        exchange.pairing = PureDarwinPairing(code: "004711")
+        let (script, _) = try await session.data(from: URL(string: "http://127.0.0.1:48721/004711")!)
+        XCTAssertTrue(String(decoding: script, as: UTF8.self).contains("abc"))
         XCTAssertNil(PureDarwinExchange.safeName("../a.txt"))
     }
 }

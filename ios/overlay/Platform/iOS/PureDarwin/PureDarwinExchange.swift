@@ -6,6 +6,34 @@ import Glibc
 import Darwin
 #endif
 
+/// Kurzer Code, mit dem der Gast einmal das lange Geheimnis abholt. Ein langer Befehl waere auf einem langsamen Gast
+/// nicht sicher einzufuegen, weil dort Tastendruecke verloren gehen. Deshalb gilt der Code nur begrenzt und fuer wenige Versuche.
+final class PureDarwinPairing: @unchecked Sendable {
+    static let lifetime: TimeInterval = 3600  // der Gast muss in dieser Zeit erst noch starten
+    let code: String
+    private let end: Date
+    private var attempts = 5
+    private let lock = NSLock()
+
+    init(code: String = String(format: "%06d", Int.random(in: 0..<1_000_000)), lifetime: TimeInterval = PureDarwinPairing.lifetime) {
+        self.code = code
+        end = Date().addingTimeInterval(lifetime)
+    }
+
+    func accepts(_ given: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard attempts > 0, Date() < end else { return false }
+        if given == code { return true }
+        attempts -= 1
+        return false
+    }
+
+    /// Dieser Befehl richtet im Gast das Kommando "iphone" ein.
+    func command(port: UInt16 = PureDarwinExchange.port) -> String {
+        "curl -s 10.0.2.2:\(port)/\(code)|sh"
+    }
+}
+
 /// Tauscht Dateien und Text mit dem Gast aus.
 ///
 /// Der Dienst lauscht nur auf 127.0.0.1. Der Gast erreicht ihn ueber das virtuelle Netzwerk unter 10.0.2.2.
@@ -18,6 +46,11 @@ final class PureDarwinExchange: @unchecked Sendable {
 
     let folder: URL
     let token: String
+    var pairing: PureDarwinPairing? {
+        get { lock.lock(); defer { lock.unlock() }; return currentPairing }
+        set { lock.lock(); currentPairing = newValue; lock.unlock() }
+    }
+    private var currentPairing: PureDarwinPairing?
     private let onText: @Sendable (String) -> Void
     private let lock = NSLock()
     private var listener: Int32 = -1
@@ -31,11 +64,6 @@ final class PureDarwinExchange: @unchecked Sendable {
     static func newToken() -> String {
         var random = SystemRandomNumberGenerator()
         return (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255, using: &random)) }.joined()
-    }
-
-    /// Dieser Befehl richtet im Gast das Kommando "iphone" ein.
-    static func setupCommand(token: String, port: UInt16 = port) -> String {
-        "curl -s http://10.0.2.2:\(port)/\(token)/setup | sh"
     }
 
     // MARK: Dienst
@@ -108,11 +136,15 @@ final class PureDarwinExchange: @unchecked Sendable {
         #endif
         guard let request = readRequest(fd) else { return reply(fd, 400, "Anfrage nicht lesbar\n") }
         let parts = request.path.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        if request.method == "GET", parts.count == 1 {
+            guard pairing?.accepts(parts[0]) == true else {
+                return reply(fd, 403, "echo 'Der Code gilt nicht. Bitte in der App einen neuen Kopplungsbefehl kopieren.'\n")
+            }
+            return reply(fd, 200, Self.guestScript(token: token, port: request.headers["host"]?.split(separator: ":").last.flatMap { UInt16($0) } ?? Self.port))
+        }
         guard parts.count == 2, Self.equal(parts[0], token) else { return reply(fd, 403, "Nicht gekoppelt\n") }
         let name = request.headers["x-name"].flatMap { Data(base64Encoded: $0) }.flatMap { String(data: $0, encoding: .utf8) }
         switch (request.method, parts[1]) {
-        case ("GET", "setup"):
-            reply(fd, 200, Self.guestScript(token: token, port: request.headers["host"]?.split(separator: ":").last.flatMap { UInt16($0) } ?? Self.port))
         case ("GET", "list"):
             reply(fd, 200, names().map { $0 + "\n" }.joined())
         case ("GET", "file"):

@@ -100,7 +100,11 @@ struct PureDarwinHomeView: View {
                     Section("Dateien und Text austauschen") {
                         Button { exchange.copySetup() } label: { Label("Kopplungsbefehl kopieren", systemImage: "link") }
                             .accessibilityIdentifier("pd.pair")
-                        Text("Einmal nötig: PureDarwin starten, dort ein Terminal öffnen, über der Bildschirmtastatur auf Einfügen tippen und mit der Eingabetaste bestätigen. Danach zeigt der Befehl „iphone“ im Terminal, was möglich ist. Die Dateien liegen in „Dateien“ im Ordner „Austausch“ dieser App.")
+                        if let pairing = exchange.pairing {
+                            Text(verbatim: pairing.command()).font(.system(.body, design: .monospaced)).accessibilityIdentifier("pd.command")
+                            Text("Gilt eine Stunde. Du kannst ihn auch von Hand tippen.").font(.footnote).foregroundColor(.secondary)
+                        }
+                        Text("Einmal nötig: PureDarwin starten, dort ein Terminal öffnen, über der Bildschirmtastatur auf Einfügen tippen, warten, bis der Befehl ganz dasteht, und mit der Eingabetaste bestätigen. Danach zeigt der Befehl „iphone“ im Terminal, was möglich ist. Die Dateien liegen in „Dateien“ im Ordner „Austausch“ dieser App.")
                             .font(.footnote).foregroundColor(.secondary)
                         if !exchange.isRunning {
                             Label("Der Austausch ist gerade nicht erreichbar.", systemImage: "exclamationmark.triangle").accessibilityIdentifier("pd.exchange.off")
@@ -211,6 +215,7 @@ struct PureDarwinHomeView: View {
 final class PureDarwinExchangeModel: ObservableObject {
     static let shared = PureDarwinExchangeModel()
     @Published private(set) var isRunning = true
+    @Published private(set) var pairing: PureDarwinPairing?
     private var service: PureDarwinExchange?
     private var observer: NSObjectProtocol?
 
@@ -231,11 +236,15 @@ final class PureDarwinExchangeModel: ObservableObject {
 
     func renewToken() {
         UserDefaults.standard.removeObject(forKey: "PDExchangeToken")
+        pairing = nil
         restart()
     }
 
     func copySetup() {
-        UIPasteboard.general.string = PureDarwinExchange.setupCommand(token: token)
+        let new = PureDarwinPairing()
+        pairing = new
+        service?.pairing = new
+        UIPasteboard.general.string = new.command()
     }
 
     private func restart() {
@@ -244,6 +253,7 @@ final class PureDarwinExchangeModel: ObservableObject {
         let service = PureDarwinExchange(folder: folder, token: token) { text in
             DispatchQueue.main.async { UIPasteboard.general.string = text }
         }
+        service.pairing = pairing
         isRunning = service.start()
         self.service = service
     }

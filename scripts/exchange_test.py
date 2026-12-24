@@ -9,7 +9,7 @@ from pathlib import Path
 T = "0123456789abcdef" * 2
 PORT = 48621
 root = Path(tempfile.mkdtemp()); box = root / "Austausch"
-proc = subprocess.Popen([sys.argv[1], str(box), T, str(PORT)], stdout=subprocess.PIPE, text=True)
+proc = subprocess.Popen([sys.argv[1], str(box), T, str(PORT), "004711"], stdout=subprocess.PIPE, text=True)
 bad = 0
 
 
@@ -47,6 +47,11 @@ try:
     s, b = call("PUT", "file", b"", "leer.txt"); check("Leere Datei", s == 200 and (box / "leer.txt").read_bytes() == b"", (s, b))
     for token in ("f" * 32, T[:-1], "x"):
         s, b = call("GET", "list", token=token); check("Falsches Geheimnis abgelehnt", s == 403 and b"bin" not in b, s)
+    def pair(code):
+        c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=20); c.request("GET", "/" + code); r = c.getresponse(); return r.status, r.read().decode()
+    s, b = pair("004711"); check("Code liefert das Geheimnis", s == 200 and T in b, s)
+    check("Falsche Codes ohne Geheimnis", all(s == 403 and T not in b and b.startswith("echo '") for s, b in map(pair, ("4711", "0047110", "111111", "%30")))); s, b = pair("004711")
+    check("Vier Fehlversuche sperren nicht", s == 200, s); pair("222222"); s, b = pair("004711"); check("Fuenf Fehlversuche sperren", s == 403 and T not in b, s)
     (root / "geheim.txt").write_text("privat"); os.symlink(root / "geheim.txt", box / "verweis.txt")
     for n in ("../geheim.txt", "..", ".", "", ".versteckt", "/etc/passwd", "a\nb"):
         s, _ = call("PUT", "file", b"x", n); t, _ = call("GET", "file", name=n)

@@ -128,13 +128,33 @@ diff --git a/Platform/Shared/VMKeyboardMap.m b/Platform/Shared/VMKeyboardMap.m
  #import "ctype.h"
  
  typedef struct {
-@@ -322,7 +323,9 @@
-     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+@@ -319,10 +320,28 @@ static int indexForExtChar(const ext_key_mapping_t *table, size_t table_len, cha
+ }
+ 
+ - (void)mapText:(NSString *)text toKeyUp:(KeyPressCallback)keyUp keyDown:(KeyPressCallback)keyDown completion:(void (^)(void))completion {
+-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
++    // PureDarwin: one key after the other, also when the next text arrives while this one is still being typed.
++    // QEMU keeps only 16 USB key events and drops the rest when the guest is slow, so longer texts go in slowly.
++    static dispatch_queue_t queue;
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{
++        queue = dispatch_queue_create("PureDarwin.typing", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0));
++    });
++    NSTimeInterval pause = text.length > 4 ? 0.1 : 0.0;
++    KeyPressCallback slowUp = ^(NSInteger scanCode) {
++        keyUp(scanCode);
++        [NSThread sleepForTimeInterval:pause];
++    };
++    KeyPressCallback slowDown = ^(NSInteger scanCode) {
++        keyDown(scanCode);
++        [NSThread sleepForTimeInterval:pause];
++    };
++    dispatch_async(queue, ^{
          [text enumerateSubstringsInRange:NSMakeRange(0, text.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString * _Nullable substring, NSRange substringRange, NSRange enclosingRange, BOOL * _Nonnull stop) {
              const char *seq = [substring UTF8String];
 -            [self mapUTF8Sequence:seq toKeyUp:keyUp keyDown:keyDown];
-+            if (!PDTypeGerman(substring, keyUp, keyDown)) {
-+                [self mapUTF8Sequence:seq toKeyUp:keyUp keyDown:keyDown];
++            if (!PDTypeGerman(substring, slowUp, slowDown)) {
++                [self mapUTF8Sequence:seq toKeyUp:slowUp keyDown:slowDown];
 +            }
              // we need to pause a bit or the keypress will be too fast!
              [NSThread sleepForTimeInterval:0.001f];

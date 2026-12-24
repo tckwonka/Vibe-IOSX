@@ -28,7 +28,7 @@ def check(name, ok, detail=""):
 g = gt.Guest(a, out / "s.qcow2", out / "vars.fd", out, "austausch")
 try:
     g.wait_shell(240)
-    seen, r = g.run(f"cd; curl -s http://10.0.2.2:{port}/{token}/setup | sh"); check("Koppeln", r == 0 and "Fertig" in seen, seen)
+    seen, r = g.run(f"cd; curl -s 10.0.2.2:{port}/004711|sh"); check("Koppeln", r == 0 and "Fertig" in seen, seen)
     seen, r = g.run("ls -l bin/iphone; . ./.zshrc; command -v iphone"); check("Befehl gefunden, nur fuer den Benutzer", r == 0 and "-rwx------" in seen, seen)
     blob = os.urandom(3_000_000); (box / "vom iPhone.bin").write_bytes(blob)
     seen, r = g.run("mkdir -p t && cd t && iphone holen && iphone holen 'vom iPhone.bin'"); check("Holen", r == 0 and "Geholt" in seen, seen)

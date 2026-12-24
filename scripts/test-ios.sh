@@ -118,7 +118,7 @@ PY
     echo "FAIL Bildschirmtastatur: keine Antwort auf id im Bild"; tail -5 "$OUT/text-nachher.txt"; RC=1
   fi
   # Das Konsolen-Image hat weder curl noch Netz: hier zaehlt, dass der Kopplungsbefehl Zeichen fuer Zeichen ankommt
-  if tr -d '\n' < "$OUT/text-nachher.txt" | grep -qE "curl -s http.{1,4}10.0.2.2.48620.{20,60}setup .{1,2} ?sh" && grep -qE "not found.? ?curl" "$OUT/text-nachher.txt"; then
+  if tr -d '\n' < "$OUT/text-nachher.txt" | grep -qE "curl -s 10.0.2.2.48620/[0-9O]{6}.sh" && grep -qE "not found.? ?curl" "$OUT/text-nachher.txt"; then
     echo "PASS Einfuegen: der Kopplungsbefehl kommt im Gast an und wird ausgefuehrt"
   else
     echo "FAIL Einfuegen: Kopplungsbefehl fehlt oder ist veraendert"; tail -8 "$OUT/text-nachher.txt"; RC=1
