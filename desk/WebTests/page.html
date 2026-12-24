@@ -1,0 +1,29 @@
+<!doctype html><meta charset=utf-8><style>
+body{margin:0;font:16px/20px Arial;height:3000px} body>*{position:absolute}
+#menu:hover #sub{display:block} #sub{display:none} #sc{overflow:auto;height:80px;width:200px}
+@media (hover: hover){#hm:hover{color:rgb(1,2,3)}}
+</style>
+<p id=para style="left:10px;top:0;width:500px">Alpha Beta Gamma Delta</p>
+<a id=link href="#ziel" style="left:10px;top:50px">Link</a>
+<form id=form style="left:10px;top:80px"><input id=name style="width:200px;font:16px Arial"><input type=submit value=Los id=go></form>
+<textarea id=ta style="left:10px;top:120px;width:200px;height:80px;font:16px/20px Arial"></textarea>
+<div id=ce contenteditable style="left:10px;top:220px;width:200px;height:40px">Text</div>
+<select id=se style="left:10px;top:280px"><option>Eins<option>Zwei<option disabled>Drei</select>
+<input type=checkbox id=cb style="left:120px;top:280px"><label for=cb id=lb style="left:150px;top:280px">Haken</label>
+<input type=range id=rg min=0 max=100 value=0 style="left:10px;top:320px;width:200px;margin:0">
+<input type=file id=fi multiple accept=".txt" style="left:10px;top:360px">
+<input type=date id=da style="left:10px;top:400px">
+<div id=menu style="left:300px;top:50px;width:80px;height:20px">Menü<div id=sub>Eintrag</div></div><div id=hm style="left:400px;top:50px">hm</div>
+<div id=sc style="left:300px;top:120px"><div style="height:500px">lang</div></div>
+<iframe id=fr src="INNER" style="left:300px;top:220px;width:300px;height:150px;border:5px solid red"></iframe>
+<div id=host style="left:650px;top:50px"></div>
+<div id=react style="left:650px;top:120px"></div>
+<script>
+window.log=[];const L=(e)=>log.push(e.type+':'+(e.target.id||e.target.nodeName));
+for(const t of ['pointerdown','mousedown','pointerup','mouseup','click','dblclick','contextmenu','focusin','focusout','change'])addEventListener(t,L,true);
+form.onsubmit=(e)=>{e.preventDefault();log.push('submit:'+name_.value)};window.name_=document.getElementById('name');
+const r=host.attachShadow({mode:'open'});r.innerHTML='<button id=sb style="width:80px;height:30px">Schatten</button>';r.querySelector('button').onclick=()=>window.shadowHit=1;
+host.style.width='90px';
+// Gesteuertes Feld wie in React: der Wert zaehlt nur, wenn ein input-Ereignis mit geaendertem Wert ankommt
+const ri=document.createElement('input');ri.id='ri';react.append(ri);
+</script>
