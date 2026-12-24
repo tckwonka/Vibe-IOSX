@@ -39,7 +39,7 @@ class Guest:
         if a.devices == "utm":
             # Geraete und Reihenfolge wie UTM 5.0.9 sie aus ios/guest/config.plist erzeugt (ohne SPICE)
             self.cmd = [
-                a.qemu, "-nodefaults", "-vga", "none", "-device", "ramfb", "-cpu", a.cpu,
+                a.qemu, "-nodefaults", "-vga", "none", "-device", getattr(a, "display", "virtio-gpu-pci"), "-cpu", a.cpu,
                 "-smp", f"cpus={a.smp},sockets=1,cores={a.smp},threads=1",
                 "-machine", f"virt,virtualization=off,highmem={a.highmem},gic-version=3",
                 "-accel", a.accel,

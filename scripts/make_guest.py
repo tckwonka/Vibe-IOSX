@@ -34,7 +34,7 @@ def config(name, notes, cpus, memory):
                  "AdditionalArguments": []},
         "Input": {"UsbBusSupport": "3.0", "UsbSharing": False, "MaximumUsbShare": 0},
         "Sharing": {"DirectoryShareMode": "None", "DirectoryShareReadOnly": True, "ClipboardSharing": False},
-        "Display": [{"Hardware": "ramfb", "DynamicResolution": False, "UpscalingFilter": "Linear",
+        "Display": [{"Hardware": "virtio-gpu-pci", "DynamicResolution": False, "UpscalingFilter": "Linear",
                      "DownscalingFilter": "Linear", "NativeResolution": False}],
         "Drive": [{"ImageName": SESSION, "ImageType": "Disk", "Interface": "VirtIO", "InterfaceVersion": 1,
                    "Identifier": "PDSESSION", "ReadOnly": False}],

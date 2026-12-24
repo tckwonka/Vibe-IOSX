@@ -20,9 +20,22 @@ def key(g, *codes):
         time.sleep(0.04)
 
 
-def text(g, s):
+# Deutsche Belegung: Zeichen -> (Zusatztaste, Taste); @ und | wie auf einer Apple-Tastatur mit Option
+GERMAN = {"y": ("", "z"), "z": ("", "y"), "ß": ("", "minus"), "ü": ("", "bracket_left"), "ö": ("", "semicolon"), "ä": ("", "apostrophe"),
+          "+": ("", "bracket_right"), "#": ("", "backslash"), "-": ("", "slash"), "<": ("", "less"), ">": ("shift", "less"),
+          "!": ("shift", "1"), '"': ("shift", "2"), "$": ("shift", "4"), "%": ("shift", "5"), "&": ("shift", "6"), "/": ("shift", "7"),
+          "(": ("shift", "8"), ")": ("shift", "9"), "=": ("shift", "0"), "?": ("shift", "minus"), "*": ("shift", "bracket_right"),
+          "'": ("shift", "backslash"), ";": ("shift", "comma"), ":": ("shift", "dot"), "_": ("shift", "slash"),
+          "@": ("alt", "l"), "|": ("alt", "7")}
+
+
+def text(g, s, german=False):
     for c in s:
         mod = []
+        if german and c.lower() in GERMAN:
+            m, k = GERMAN[c.lower()]
+            key(g, *([m] if m else ["shift"] if c != c.lower() else []), k)
+            continue
         if c in SHIFT:
             c, mod = SHIFT[c], ["shift"]
         elif c.isupper():
@@ -46,6 +59,8 @@ def handle(g, out, line):
         g.screenshot(out / f"{rest}.png")
     elif op == "type":
         text(g, rest)
+    elif op == "typede":
+        text(g, rest, True)
     elif op == "key":
         key(g, *rest.split("-"))
     elif op == "move":
@@ -104,4 +119,5 @@ def main():
     print("beendet, Exit", g.proc.returncode)
 
 
-main()
+if __name__ == "__main__":
+    main()
