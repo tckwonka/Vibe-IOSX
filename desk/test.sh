@@ -52,6 +52,14 @@ done
 xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; sleep 5; shot wechsel-monitor external; shot wechsel-iphone internal
 xcrun simctl launch "$UDID" $ID >/dev/null; sleep 5; shot zurueck-monitor external
 [[ "$(stand)" == *Monitor*"Fenster $WINDOWS "* ]] && echo "PASS Zurueck in der App: $(stand)" || { echo "FAIL Zurueck in der App: $(stand)"; RC=1; }
+# Echte Seiten auf dem Monitor, nur zum Ansehen
+xcrun simctl terminate "$UDID" $ID; LOG="$OUT/besuch.log"; : > "$LOG"
+xcrun simctl launch --console-pty "$UDID" $ID -besuch "https://de.wikipedia.org/wiki/Desktop https://www.youtube.com https://docs.google.com/spreadsheets https://www.office.com https://github.com/utmapp/UTM https://www.openstreetmap.org https://excalidraw.com https://www.tagesschau.de" > "$LOG" 2>&1 &
+N=1; for _ in $(seq 360); do
+  grep -qa "DESKTEST SEITE $N " "$LOG" && { shot "seite-$N" external; N=$((N + 1)); }
+  grep -qa "DESKTEST FERTIG" "$LOG" && break; sleep 1
+done
+grep -a "DESKTEST SEITE" "$LOG"
 screen power off; xcrun simctl uninstall "$UDID" $ID # frischer Zustand fuer den Beruehrungstest
 xcodebuild -project VibeDesk.xcodeproj -scheme VibeDesk -configuration Debug -destination "id=$UDID" -derivedDataPath "$DD" SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG $FLAGS" ARCHS=arm64 test-without-building -resultBundlePath "$OUT/ui.xcresult" > "$OUT/ui.log" 2>&1 \
   && echo "PASS Beruehrung und Bildschirmtastatur" || { echo "FAIL Beruehrung und Bildschirmtastatur"; grep -E "error:" "$OUT/ui.log" | head; RC=1; }

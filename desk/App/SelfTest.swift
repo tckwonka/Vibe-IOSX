@@ -5,12 +5,14 @@ import WebKit
 
 /// Start mit `-selftest http://localhost:8791/`. Jede Pruefung schreibt eine Zeile "DESKTEST PASS|FAIL Name".
 @MainActor enum SelfTest {
-    nonisolated static var isRequested: Bool { UserDefaults.standard.string(forKey: "selftest") != nil }
+    nonisolated static var isRequested: Bool { UserDefaults.standard.string(forKey: "selftest") != nil || visits != nil }
+    /// `-besuch "https://… https://…"` laedt echte Seiten nacheinander, damit ein Bild davon entstehen kann.
+    nonisolated private static var visits: String? { UserDefaults.standard.string(forKey: "besuch") }
     private static var base: String { UserDefaults.standard.string(forKey: "selftest")! }
     private static var d: DesktopView { Desk.shared.desktop }
     private struct Miss: Error { let s: String }
 
-    nonisolated static func run() { Task { @MainActor in await all() } }
+    nonisolated static func run() { Task { @MainActor in if let visits { await visit(visits) } else { await all() } } }
     private static func log(_ s: String) { print("DESKTEST " + s); fflush(stdout) }
     private static func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
     private static func until(_ what: String, _ limit: Double = 8, _ info: () -> String = { "" }, _ f: () async -> Bool) async throws {
@@ -70,6 +72,20 @@ import WebKit
         await wait(0.3)
     }
 
+    private static func visit(_ list: String) async {
+        await wait(2); d.closeAll(); d.open(.browser); d.toggleZoom(d.stack.front!.id)
+        for (i, s) in list.split(separator: " ").enumerated() {
+            guard let u = URL(string: String(s)) else { continue }
+            let t = CACurrentMediaTime()
+            browser.load(u)
+            let done = (try? await until("Seite", 25) { !web.isLoading && web.url?.host != nil }) != nil
+            let time = CACurrentMediaTime() - t
+            await wait(3)
+            log(String(format: "SEITE %d %@ %@ %.1f s, %@ breit", i + 1, u.host ?? "", done ? "geladen" : "laedt noch nach", time, await text("innerWidth")))
+            await wait(6)
+        }
+        log("FERTIG")
+    }
     private static func all() async {
         await wait(2)
         log("INFO Bildschirm \(Desk.shared.hasMonitor ? "Monitor" : "iPhone"), Desktop \(Int(d.bounds.width))x\(Int(d.bounds.height)), iOS \(UIDevice.current.systemVersion), Szenen \(UIApplication.shared.connectedScenes.count)")
