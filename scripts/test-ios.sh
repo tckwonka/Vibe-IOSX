@@ -28,10 +28,10 @@ runtime = ""
 for line in open(sys.argv[1]):
     if line.startswith("--"): runtime = line
     m = re.search(r"iPhone.*\(([0-9A-F-]{36})\)", line)
-    if m and "iOS 27.0" in runtime: print(m.group(1)); break
+    if m and "iOS 27.2" in runtime: print(m.group(1))
 PY
 )
-  bash "$ROOT/scripts/diag-sim.sh" "$APP" "$OUT" "$UDID" $OLD
+  bash "$ROOT/scripts/diag-sim.sh" "$APP" "$OUT" "$UDID" $(echo "$OLD" | grep -v "$UDID" | head -1)
   exit 0
 fi
 RC=0

@@ -82,7 +82,7 @@ def main():
     a = p.parse_args()
     root = Path(__file__).resolve().parent.parent
     a.qemu, a.qemu_img = (str(root / ".tools/qemu" / n) for n in ("qemu-system-aarch64.exe", "qemu-img.exe"))
-    a.firmware, a.boot_timeout = str(root / "work/utm-fw/edk2-aarch64-code.fd"), 400
+    a.firmware, a.boot_timeout = str(root / ".tools/qemu/share/edk2-aarch64-code.fd"), 400
     out = Path(a.out).resolve(); out.mkdir(parents=True, exist_ok=True)
     disk, vfd = Path(a.session).resolve() if a.session else out / "session.qcow2", out / "vars.fd"
     if not a.session:

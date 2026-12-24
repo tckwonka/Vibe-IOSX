@@ -19,6 +19,12 @@ if ! ls -d "$WORK/sysroot-$PLATFORM-arm64" >/dev/null 2>&1; then
   echo "$(val sysroots "$PLATFORM" sha256)  $ZIP" | shasum -a 256 -c -
   unzip -p "$ZIP" sysroot.tgz | tar -xzf - -C "$WORK"; rm "$ZIP"
 fi
+# UTMs UEFI-Firmware zeigt mit ramfb kein Bild (kein GOP), die aus QEMU 11.2 schon. Siehe RESEARCH.md.
+FW=$(find "$WORK/sysroot-$PLATFORM-arm64" -name "$(val firmware name)" | head -1); [ -n "$FW" ]
+curl -sSfL -o "$FW.bz2" "$(val firmware url)"
+echo "$(val firmware sha256_bz2)  $FW.bz2" | shasum -a 256 -c -
+bunzip2 -f "$FW.bz2"
+echo "$(val firmware sha256)  $FW" | shasum -a 256 -c -
 for p in "$ROOT"/ios/patches/*.patch; do [ -e "$p" ] || continue; echo "Patch $(basename "$p")"; git -C "$WORK" apply --whitespace=nowarn "$p"; done
 [ -d "$ROOT/ios/overlay" ] && cp -R "$ROOT/ios/overlay/." "$WORK/"
 python3 "$ROOT/ios/register_files.py" "$WORK"

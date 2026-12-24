@@ -31,13 +31,16 @@ def main():
     assert info.get("CFBundleSupportedPlatforms") == ["iPhoneOS"], "keine Geraete-App"
     exe = macho(z.read(root + info["CFBundleExecutable"]))
     assert exe["cpu"] == 0x0100000C and exe["platform"] == 2, f"falsche Plattform {exe}"
+    pins = json.load(open(os.path.join(os.path.dirname(__file__), "..", "ios", "upstream.json")))
+    fw = [n for n in z.namelist() if n.endswith("/" + pins["firmware"]["name"])]
+    assert len(fw) == 1 and hashlib.sha256(z.read(fw[0])).hexdigest() == pins["firmware"]["sha256"], f"falsche UEFI-Firmware {fw}"
     r = {"bundle_id": info["CFBundleIdentifier"], "variant": a.variant, "version": info["CFBundleShortVersionString"],
          "min_ios": info["MinimumOSVersion"], "sdk": info.get("DTSDKName"), "xcode": info.get("DTXcode"),
          "executable": info["CFBundleExecutable"], **exe,
          "provisioned": root + "embedded.mobileprovision" in z.namelist(),
          "sha256": hashlib.sha256(open(a.ipa, "rb").read()).hexdigest(), "size": os.path.getsize(a.ipa),
          "project_sha": os.environ.get("GITHUB_SHA"), "run_id": os.environ.get("GITHUB_RUN_ID"),
-         "engine": json.load(open(os.path.join(os.path.dirname(__file__), "..", "ios", "upstream.json")))["commit"]}
+         "engine": pins["commit"], "firmware": pins["firmware"]["sha256"]}
     if a.out:
         json.dump(r, open(a.out, "w"), indent=2)
     print(json.dumps(r, indent=2))
