@@ -61,7 +61,11 @@ final class PureDarwinUITests: XCTestCase {
             snapshot(String(format: "boot-%03d", i * 10))
             XCTAssertEqual(app.state, .runningForeground)
             shown = guestPixels()
-            // fertig gebootet: das Bild ist da und aendert sich 80 Sekunden lang nicht mehr
+            // scripts/test-ios.sh liest das Bild mit und meldet die Eingabezeile; ohne das Skript zaehlt ein ruhiges Bild
+            if FileManager.default.fileExists(atPath: "/tmp/pd-boot") {
+                if FileManager.default.fileExists(atPath: "/tmp/pd-boot/bereit") { break }
+                continue
+            }
             same = shown == last ? same + 1 : 0
             last = shown
             if shown > 20_000 && i >= 12 && same >= 8 { break }
@@ -112,7 +116,7 @@ final class PureDarwinUITests: XCTestCase {
         let sync = URL(fileURLWithPath: "/tmp/pd-monitor")
         guard FileManager.default.fileExists(atPath: sync.path) else { return }
         try Data().write(to: sync.appendingPathComponent("bereit"))
-        for _ in 1...80 where !FileManager.default.fileExists(atPath: sync.appendingPathComponent("fertig").path) {
+        for _ in 1...100 where !FileManager.default.fileExists(atPath: sync.appendingPathComponent("fertig").path) {
             sleep(5)
             XCTAssertEqual(app.state, .runningForeground)
         }

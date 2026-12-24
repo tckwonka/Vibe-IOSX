@@ -49,6 +49,13 @@ if [ -n "$GUEST" ]; then
   xcrun simctl install "$UDID" "$APP"
   xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
   DOCS="$(xcrun simctl get_app_container "$UDID" "$ID" data)/Documents"; mkdir -p "$DOCS"; cp "$GUEST" "$DOCS/"
+  ( # Meldet dem Test, sobald die Eingabezeile im Bild steht. Ein ruhiges Bild allein kann auch eine Pause im Start sein.
+    B=/tmp/pd-boot; rm -rf $B; mkdir -p $B
+    for _ in $(seq 180); do
+      xcrun simctl io "$UDID" screenshot $B/bild.png >/dev/null 2>&1
+      tesseract $B/bild.png - --psm 6 2>/dev/null | grep -qE "arm64.*console" && { sleep 20; touch $B/bereit; break; }
+      sleep 5
+    done ) &
   xc test-without-building -resultBundlePath "$OUT/guest.xcresult" -only-testing:UTMUITests-iOS/PureDarwinUITests/testGuestBoots \
     > "$OUT/sim-guest.log" 2>&1 || RC=1
   xcrun simctl terminate "$UDID" "$ID"; sleep 3
@@ -58,8 +65,13 @@ if [ -n "$GUEST" ]; then
     [ -f $SYNC/bereit ] || exit
     screen() { xcrun simctl io "$UDID" screenConfig --display=external "$@"; }
     for i in 1 2 3 4 5; do
-      screen power on; screen geometry 1920x1080; sleep 12
-      xcrun simctl io "$UDID" screenshot --display=external "$OUT/monitor/extern-$i.png"
+      screen power on; screen geometry 1920x1080; T0=$(date +%s)
+      # Wartet hoechstens 45 s auf Text auf dem Monitor und haelt fest, wie lange es gedauert hat
+      while :; do
+        sleep 3; xcrun simctl io "$UDID" screenshot --display=external "$OUT/monitor/extern-$i.png"; T=$(($(date +%s) - T0))
+        tesseract "$OUT/monitor/extern-$i.png" - --psm 6 2>/dev/null | grep -q "arm64" && { echo "$i $T" >> "$OUT/monitor/zeiten.txt"; break; }
+        [ $T -ge 45 ] && { echo "$i nie" >> "$OUT/monitor/zeiten.txt"; break; }
+      done
       xcrun simctl io "$UDID" screenshot --display=internal "$OUT/monitor/iphone-$i.png"
       screen power off; sleep 6
       xcrun simctl io "$UDID" screenshot --display=internal "$OUT/monitor/ohne-$i.png"
@@ -105,6 +117,7 @@ PY
     echo "FAIL Fortsetzen: alte Ausgabe fehlt im Bild"; RC=1
   fi
   # Angesteckt: Gast auf dem Monitor, nicht auf dem iPhone. Abgesteckt: dieselbe Sitzung wieder auf dem iPhone
+  echo "Sekunden bis zum Bild auf dem Monitor:"; cat "$OUT/monitor/zeiten.txt"
   GOOD=0; reads() { tesseract "$OUT/monitor/$1.png" - --psm 6 2>/dev/null | grep -qE "$ANSWER"; }
   for i in 1 2 3 4 5; do
     E=nein; P=nein; O=nein; reads extern-$i && E=ja; reads iphone-$i && P=ja; reads ohne-$i && O=ja
