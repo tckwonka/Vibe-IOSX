@@ -74,9 +74,12 @@ Kleines RELEASE-Image, `guest_test.py --bench`. „fork_50“ sind 50 Programmst
 
 - Das leere Bild beim ersten Oberflächentest kam vom Testablauf: Die Einzeltests starten die App ohne Fenster, iOS merkt sich das. Bei neun direkten Starts erschien die Startansicht immer. Jetzt läuft der Oberflächentest zuerst: PASS (Lauf 51479414567).
 - Der Gasttest dieses Laufs war grün, obwohl das Bild schwarz war. Er prüft jetzt die Bildpunkte und tippt auf der Bildschirmtastatur.
-- PureDarwin zeigt seine Textkonsole in der App (Lauf 51482790760, Bildschirmfotos). Das Tippen ist dort noch nicht bestanden.
+- PureDarwin zeigt seine Textkonsole in der App. Die Eingabezeile stand nach rund 50 s (Lauf 51486707343) und 110 s (Lauf 51484713323) im Bild, abgelesen an Fotos im 10-Sekunden-Takt (Mac-Runner, mit JIT, DEBUG-Kernel).
+- Lauf 51484713323 war grün, obwohl der Gast beim Öffnen der Tastatur neu gestartet hatte. Der Test sah nur ein geändertes Bild. Wahrscheinliche Ursache (Schluss aus dem Kommentar im PureDarwin-Quelltext, kein Panic-Text gesehen): Das offizielle Image bricht ab, wenn eine CPU unter Last eine Sperre zu lange hält. Seit `slto_us` und `tlto_us` auf 10 s stehen, trat es in einem Lauf nicht mehr auf. Das eigene Desktop-Image hat diese Werte schon.
+- **Tippen in der App: bestanden nach Augenschein** (Lauf 51486707343). `id` auf der iPhone-Bildschirmtastatur getippt, Antwort `uid=0(root) …` im Bild. Der Lauf selbst ist rot, weil die automatische Texterkennung auf dem Runner ausfiel. Sie ist seitdem ersetzt.
 - Der Desktop wurde noch nicht in der App getestet: Es gibt kein offizielles ARM64-Desktop-Image, und eigene VM-Images kommen nicht auf den Runner.
 
 ## 24.12.2026 · vphone
 
+- Sieben Versuche, das Telefon anzulegen: sechs brachen beim Aufspielen mit „Could not read data (-256)“ ab. In den Fehlversuchen lief daneben eine zweite WSL-Umgebung, deren Ende mit den Abbrüchen zusammenfiel. Ohne sie kam der siebte Versuch erstmals über diese Stelle hinaus.
 - Upstream: vphone nutzt Apples iOS-Firmware in QEMU. Das widerspricht nach Angabe des Projekts Apples iOS-Lizenz. Firmware und Telefonordner bleiben außerhalb des Repositories.
