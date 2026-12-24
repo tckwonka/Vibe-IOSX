@@ -12,7 +12,22 @@ import WebKit
     private static var d: DesktopView { Desk.shared.desktop }
     private struct Miss: Error { let s: String }
 
-    nonisolated static func run() { Task { @MainActor in if let visits { await visit(visits) } else { await all() } } }
+    /// Meldet, wenn die Oberflaeche laenger als 2 s steht. test.sh haelt dann fest, wo.
+    nonisolated private static func watchForHangs() {
+        Thread.detachNewThread {
+            while true {
+                let answered = DispatchSemaphore(value: 0), t = CACurrentMediaTime()
+                DispatchQueue.main.async { answered.signal() }
+                if answered.wait(timeout: .now() + 2) == .timedOut {
+                    print("DESKTEST STEHT"); fflush(stdout)
+                    answered.wait()
+                    print(String(format: "DESKTEST STAND %.1f s", CACurrentMediaTime() - t)); fflush(stdout)
+                }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+        }
+    }
+    nonisolated static func run() { watchForHangs(); Task { @MainActor in if let visits { await visit(visits) } else { await all() } } }
     private static func log(_ s: String) { print("DESKTEST " + s); fflush(stdout) }
     private static func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
     private static func until(_ what: String, _ limit: Double = 8, _ info: () -> String = { "" }, _ f: () async -> Bool) async throws {
@@ -68,8 +83,9 @@ import WebKit
     private static func load(_ path: String = "") async throws {
         key("l", .command); type(base + path); key("Enter")
         try await until("Seite lädt", 40) { !web.isLoading && web.url?.absoluteString.hasPrefix(base) == true }
-        try await until("Testseite", 10) { await text("typeof log") == "object" }
-        await wait(0.3)
+        // Die Seite ist erst bedienbar, wenn iOS die neue Breite uebernommen hat
+        try await until("Testseite", 10) { await text("typeof log") == "object" && abs(web.scrollView.zoomScale - 1) < 0.01 }
+        await wait(0.5)
     }
 
     private static func visit(_ list: String) async {

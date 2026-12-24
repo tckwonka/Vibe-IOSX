@@ -30,9 +30,14 @@ python3 WebTests/server.py & SERVER=$!; trap 'kill $SERVER' EXIT
 screen() { xcrun simctl io "$UDID" screenConfig --display=external "$@"; }
 shot() { xcrun simctl io "$UDID" screenshot --display="$2" "$OUT/$1.png" >/dev/null 2>&1; }
 selftest() { # name
-  xcrun simctl launch --console-pty --terminate-running-process "$UDID" $ID -selftest http://localhost:8791/ > "$OUT/selbsttest-$1.log" 2>&1 & APPPID=$!
+  xcrun simctl launch --console-pty --terminate-running-process "$UDID" $ID -selftest http://localhost:8791/ > "$OUT/selbsttest-$1.log" 2>&1 &
+  ( for _ in $(seq 600); do # steht die Oberflaeche, einmal festhalten, woran
+      grep -qa "DESKTEST STEHT" "$OUT/selbsttest-$1.log" && { sample "$(pgrep -f 'VibeDesk.app/VibeDesk' | head -1)" 2 -file "$OUT/steht-$1.txt" >/dev/null 2>&1; break; }
+      grep -qa "DESKTEST FERTIG" "$OUT/selbsttest-$1.log" && break; sleep 0.5
+    done ) &
   for _ in $(seq 150); do grep -q "DESKTEST FERTIG" "$OUT/selbsttest-$1.log" && break; sleep 2; done
-  grep -aE "DESKTEST (PASS|FAIL|INFO|MESSUNG|FERTIG)" "$OUT/selbsttest-$1.log" | sed "s/^/[$1] /"
+  grep -aE "DESKTEST (PASS|FAIL|INFO|MESSUNG|FERTIG|STAND)" "$OUT/selbsttest-$1.log" | sed "s/^/[$1] /"
+  [ -f "$OUT/steht-$1.txt" ] && { echo "[$1] DESKTEST INFO Oberflaeche stand hier:"; sed -n '/Call graph/,/^$/p' "$OUT/steht-$1.txt" | head -45 | cut -c1-200 | sed 's/^/DESKTEST | /'; }
   grep -q "DESKTEST FERTIG" "$OUT/selbsttest-$1.log" || { echo "[$1] FAIL Selbsttest nicht fertig geworden"; RC=1; }
   grep -qa "DESKTEST FAIL" "$OUT/selbsttest-$1.log" && RC=1
 }
