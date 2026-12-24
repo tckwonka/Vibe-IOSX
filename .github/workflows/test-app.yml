@@ -20,7 +20,7 @@ jobs:
       - name: Gast vorbereiten
         if: inputs.guest
         run: |
-          brew install -q qemu zstd mtools
+          brew install -q qemu zstd mtools tesseract
           N=puredarwin-arm64-virt-minimal-2026.12.1.20261218.1115.111aea1-arm64.img
           curl -sSfL -o "$RUNNER_TEMP/$N.zst" "https://github.com/PureDarwin/PureDarwin/releases/download/v2026.12.1/$N.zst"
           echo "2004c5a2c70ed3487934f074a4a5595b45a491f86c86ab92e66df589a125adcc  $RUNNER_TEMP/$N.zst" | shasum -a 256 -c -

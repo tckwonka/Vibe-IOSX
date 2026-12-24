@@ -4,11 +4,8 @@
 set -uo pipefail
 WORK=$1; mkdir -p "$2"; OUT=$(cd "$2" && pwd); GUEST=${3:-}; ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # ENGINE=tcti nimmt die Engine ohne JIT, die auch in der IPA "se" steckt
-if [ "${ENGINE:-jit}" = tcti ]; then
-  "$ROOT/scripts/prepare-ios.sh" ios_simulator-tci "$WORK" && mv "$WORK/sysroot-ios_simulator-tci-arm64" "$WORK/sysroot-ios_simulator-arm64" || exit 1
-else
-  "$ROOT/scripts/prepare-ios.sh" ios_simulator "$WORK" || exit 1
-fi
+[ "${ENGINE:-jit}" = tcti ] && export QEMU_FROM=ios_simulator-tci
+"$ROOT/scripts/prepare-ios.sh" ios_simulator "$WORK" || exit 1
 cd "$WORK"
 UDID=$(xcrun simctl list devices available -j | python3 -c '
 import json, re, sys
@@ -72,8 +69,8 @@ print(os.path.join(d, max((n, f) for n, f in shots.items() if n.startswith("boot
 print(os.path.join(d, shots["getippt"]))
 PY
   { read -r BEFORE; read -r AFTER; } < "$OUT/bilder.txt"
-  swift "$ROOT/scripts/ocr.swift" "$BEFORE" > "$OUT/text-vorher.txt" && swift "$ROOT/scripts/ocr.swift" "$AFTER" > "$OUT/text-nachher.txt" || RC=1
-  if grep -q "Darwin/arm64" "$OUT/text-vorher.txt" && ! grep -q "uid=" "$OUT/text-vorher.txt" && grep -q "uid=0" "$OUT/text-nachher.txt"; then
+  tesseract "$BEFORE" "$OUT/text-vorher" --psm 6 2>/dev/null && tesseract "$AFTER" "$OUT/text-nachher" --psm 6 2>/dev/null || RC=1
+  if grep -q "Darwin/arm64" "$OUT/text-vorher.txt" && ! grep -q "uid=" "$OUT/text-vorher.txt" && grep -qE "uid=.?[0O].*wheel" "$OUT/text-nachher.txt"; then
     echo "PASS Bildschirmtastatur: der Gast beantwortet den getippten Befehl id"
   else
     echo "FAIL Bildschirmtastatur: keine Antwort auf id im Bild"; tail -5 "$OUT/text-nachher.txt"; RC=1

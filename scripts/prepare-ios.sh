@@ -19,6 +19,19 @@ if ! ls -d "$WORK/sysroot-$PLATFORM-arm64" >/dev/null 2>&1; then
   echo "$(val sysroots "$PLATFORM" sha256)  $ZIP" | shasum -a 256 -c -
   unzip -p "$ZIP" sysroot.tgz | tar -xzf - -C "$WORK"; rm "$ZIP"
 fi
+# QEMU_FROM=<plattform> tauscht nur die QEMU-Bibliotheken aus, z. B. die ohne JIT fuer den Simulatortest
+if [ -n "${QEMU_FROM:-}" ]; then
+  TMP=$(mktemp -d)
+  gh api "repos/utmapp/UTM/actions/artifacts/$(val sysroots "$QEMU_FROM" artifact)/zip" > "$TMP/s.zip"
+  echo "$(val sysroots "$QEMU_FROM" sha256)  $TMP/s.zip" | shasum -a 256 -c -
+  unzip -p "$TMP/s.zip" sysroot.tgz | tar -xzf - -C "$TMP"; rm "$TMP/s.zip"
+  for f in "$TMP"/sysroot-*/Frameworks/qemu-aarch64-softmmu.framework; do
+    T="$WORK/sysroot-$PLATFORM-arm64/Frameworks/$(basename "$f")"
+    ! cmp -s "$f/$(basename "$f" .framework)" "$T/$(basename "$f" .framework)"  # muss eine andere Engine sein
+    rm -rf "$T"; cp -R "$f" "$T"; echo "Engine aus $QEMU_FROM: $(basename "$f")"
+  done
+  rm -rf "$TMP"
+fi
 # UTMs UEFI-Firmware zeigt mit ramfb kein Bild (kein GOP), die aus QEMU 11.2 schon. Siehe RESEARCH.md.
 FW=$(find "$WORK/sysroot-$PLATFORM-arm64" -name "$(val firmware name)" | head -1); [ -n "$FW" ]
 curl -sSfL -o "$FW.bz2" "$(val firmware url)"
