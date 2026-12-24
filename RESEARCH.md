@@ -134,3 +134,11 @@ Kleines RELEASE-Image, `guest_test.py --bench`. „fork_50“ sind 50 Programmst
 - App-Wechsel, an den Bildern: Auf dem iPhone liegen die Einstellungen vorn, der Monitor zeigt weiter den Desktop, vermutlich als stehendes Bild. Auf einem Gerät ungeprüft.
 - Tempo am Monitor: Zeiger Median 1,5 ms, Taste Median 5,0 ms, 95 % unter 7,6 ms.
 - Echte Seiten: YouTube, Office-Startseite, GitHub, OpenStreetMap, Excalidraw und Tagesschau laden in voller Breite. Wikipedia war vergrößert, die Tagesschau zeigte ein App-Store-Banner. Beides ist geändert, Nachtest offen. Google Tabellen und alles hinter einer Anmeldung sind nicht geprüft.
+
+### Vierter und fünfter Simulatorlauf von VibeDesk
+
+- Lauf [51579449007](https://github.com/tckwonka/Vibe-IOSX/actions/runs/51579449007), Commit 4aa79d1, iPhone 18 Pro mit iOS 27.2. Kein echtes iPhone. Bedientests je 29 von 30, mit und ohne Monitor. Start mit angestecktem Monitor bestanden, Wechsel 5 von 5 nach 17, 13, 7, 3 und 3 s.
+- Bilder dieses Laufs angesehen: Wikipedia in normaler Größe, Banner der Tagesschau weg, Google Tabellen leitet auf die Anmeldeseite um. Hinter der Anmeldung ist nichts geprüft.
+- Lauf [51583890941](https://github.com/tckwonka/Vibe-IOSX/actions/runs/51583890941) sollte klären, ob die Oberfläche stehen bleibt. iOS 27.2: kein Stillstand gemeldet, ein Bedientest wegen Zeitablauf beim Laden der Testseite FAIL. Start mit Monitor FAIL und Wechsel 1 BLOCKED, weil der Simulator der App keinen Monitor meldete. Wechsel 2 bis 5 bestanden.
+- iOS 26.5: beim Start 8,3 s und 4,4 s Stillstand. Der Stapel zeigt `UIPasteControl` beim ersten Layout in einer synchronen Systemanfrage. Das Mausrad scrollte innere Bereiche doppelt so weit.
+- Konsequenz: Der Einfügen-Knopf entsteht erst nach dem ersten Bild, das Mausrad setzt feste Ziele (Commit 67f6836). Nachtest offen.
