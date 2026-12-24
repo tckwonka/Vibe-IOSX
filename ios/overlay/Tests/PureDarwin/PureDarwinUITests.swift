@@ -77,15 +77,19 @@ final class PureDarwinUITests: XCTestCase {
         sleep(2)
         snapshot("tastatur")
         let before = guestPixels()
-        for key in ["l", "s"] {
+        for key in ["i", "d"] {
             let cap = app.keyboards.keys.matching(NSPredicate(format: "label ==[c] %@", key)).firstMatch
             XCTAssertTrue(cap.waitForExistence(timeout: 5), "Taste \(key) fehlt")
             cap.tap()
         }
         app.keyboards.buttons["Return"].firstMatch.tap()
         sleep(8)
-        snapshot("getippt")
         XCTAssertNotEqual(guestPixels(), before, "Eingabe veraendert das Bild nicht")
+        // Ohne Tastatur ist die ganze Konsole zu sehen. Den Text darauf prueft scripts/test-ios.sh,
+        // denn ein geaendertes Bild allein koennte auch ein Neustart des Gasts sein.
+        keyboard.tap()
+        sleep(3)
+        snapshot("getippt")
     }
 
     /// Helle Bildpunkte im mittleren Teil des Bildschirms (ohne Werkzeugleiste und Tastatur).

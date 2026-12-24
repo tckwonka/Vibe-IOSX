@@ -57,5 +57,22 @@ for r in ui unit guest; do
   xcrun xcresulttool get test-results summary --path "$OUT/$r.xcresult" > "$OUT/$r-summary.json" 2>/dev/null
   tar -czf "$OUT/$r.xcresult.tgz" -C "$OUT" "$r.xcresult"; rm -rf "$OUT/$r.xcresult"
 done
+if [ -n "$GUEST" ]; then
+  # Text im letzten Bild vor und nach dem Tippen: Eingabezeile da, Befehl und Antwort erst danach, kein Neustart
+  python3 - "$OUT/guest-bilder" > "$OUT/bilder.txt" <<'PY'
+import json, os, sys
+d = sys.argv[1]
+shots = {a["suggestedHumanReadableName"].split("_")[0]: a["exportedFileName"] for t in json.load(open(d + "/manifest.json")) for a in t["attachments"]}
+print(os.path.join(d, max((n, f) for n, f in shots.items() if n.startswith("boot-"))[1]))
+print(os.path.join(d, shots["getippt"]))
+PY
+  { read -r BEFORE; read -r AFTER; } < "$OUT/bilder.txt"
+  swift "$ROOT/scripts/ocr.swift" "$BEFORE" > "$OUT/text-vorher.txt" && swift "$ROOT/scripts/ocr.swift" "$AFTER" > "$OUT/text-nachher.txt" || RC=1
+  if grep -q "Darwin/arm64" "$OUT/text-vorher.txt" && ! grep -q "uid=" "$OUT/text-vorher.txt" && grep -q "uid=0" "$OUT/text-nachher.txt"; then
+    echo "PASS Bildschirmtastatur: der Gast beantwortet den getippten Befehl id"
+  else
+    echo "FAIL Bildschirmtastatur: keine Antwort auf id im Bild"; tail -5 "$OUT/text-nachher.txt"; RC=1
+  fi
+fi
 grep -hE "Test Case .*(passed|failed|skipped)|error:" "$OUT"/sim-*.log | sort -u | tail -80
 exit $RC
