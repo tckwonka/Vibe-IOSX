@@ -1,0 +1,51 @@
+name: Engine-Vergleich
+run-name: "Engine-Vergleich ${{ inputs.request_id }}"
+# Baut UTMs QEMU einmal mit JIT und einmal mit dem Interpreter ohne JIT und startet darin denselben Gast.
+on:
+  workflow_dispatch:
+    inputs:
+      request_id: {description: "Kennung des Auftrags", type: string, default: manuell}
+permissions: {contents: read}
+jobs:
+  bench:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {engine: jit, flags: ""}
+          - {engine: tcti, flags: "--enable-tcg-threaded-interpreter"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build pkg-config libglib2.0-dev libpixman-1-dev libslirp-dev python3-venv mtools zstd clang >/dev/null
+          lscpu | grep -E "Model name|^CPU\(s\)"
+      - name: QEMU bauen
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o q.tar.xz https://github.com/utmapp/qemu/releases/download/v10.0.12-utm/qemu-10.0.12-utm.tar.xz
+          echo "$(python3 -c 'import json;print(json.load(open("'"$GITHUB_WORKSPACE"'/ios/upstream.json"))["qemu"]["sha256"])')  q.tar.xz" | sha256sum -c -
+          tar -xJf q.tar.xz && mkdir build && cd build
+          ../qemu-10.0.12-utm/configure --target-list=aarch64-softmmu --cc=clang --cxx=clang++ --disable-docs --disable-guest-agent --disable-werror --enable-slirp ${{ matrix.flags }} > configure.log 2>&1 || { tail -40 configure.log; exit 1; }
+          grep -i "TCG backend\|TCG interp" configure.log || true
+          ninja qemu-system-aarch64 qemu-img > ninja.log 2>&1 || { tail -40 ninja.log; exit 1; }
+      - name: Gast holen
+        run: |
+          cd "$RUNNER_TEMP"
+          N=puredarwin-arm64-virt-minimal-2026.12.1.20261218.1115.111aea1-arm64.img
+          curl -sSfL -o guest.img.zst "https://github.com/PureDarwin/PureDarwin/releases/download/v2026.12.1/$N.zst"
+          echo "2004c5a2c70ed3487934f074a4a5595b45a491f86c86ab92e66df589a125adcc  guest.img.zst" | sha256sum -c -
+          zstd -q -d guest.img.zst
+          python3 "$GITHUB_WORKSPACE/scripts/set_boot_args.py" guest.img fill=0 slto_us=10000000 tlto_us=10000000
+      - name: Messen
+        run: |
+          python3 scripts/guest_test.py --image "$RUNNER_TEMP/guest.img" --sha256 "$(sha256sum "$RUNNER_TEMP/guest.img" | cut -d' ' -f1)" \
+            --qemu "$RUNNER_TEMP/build/qemu-system-aarch64" --qemu-img "$RUNNER_TEMP/build/qemu-img" \
+            --firmware "$RUNNER_TEMP/build/pc-bios/edk2-aarch64-code.fd" --vars "$RUNNER_TEMP/build/pc-bios/edk2-arm-vars.fd" \
+            --devices utm --smp 4 --memory 2048 --boot-timeout 1200 --bench --out "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: {name: "engine-${{ matrix.engine }}-${{ github.run_id }}", path: "${{ runner.temp }}/out/", retention-days: 7}

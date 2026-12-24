@@ -82,6 +82,7 @@ class Guest:
             self.proc.kill()
             raise
         self.buf = b""
+        self.patience = max(60, a.boot_timeout / 4)
 
     def qmp(self, name, **args):
         self.qf.write(json.dumps({"execute": name, "arguments": args}).encode() + b"\n")
@@ -125,21 +126,23 @@ class Guest:
             self.ser.sendall(bytes([c]))
             time.sleep(0.01)
 
-    def run(self, command, timeout=60):
+    def run(self, command, timeout=None):
         """Fuehrt command aus. Die Marke ist im Echo zerlegt und kann nicht vom Echo stammen."""
         n = random.randrange(10**6, 10**7)
         self.send(f"{command}; echo EN''D{n}:$?")
         head = re.compile(rb"(?s)(.*?)EN" + rb"D%d:(\d+)" % n)
-        m = self.expect(head.pattern, timeout)
+        m = self.expect(head.pattern, timeout or self.patience)
         return m.group(1).decode("utf-8", "replace"), int(m.group(2))
 
     def wait_shell(self, timeout):
-        end = time.time() + timeout
+        """Fragt wiederholt; auch eine spaete Antwort auf eine fruehere Frage zaehlt."""
+        end, answers = time.time() + timeout, []
         while time.time() < end:
             a, b = random.randrange(1000, 9999), random.randrange(1000, 9999)
+            answers.append(b"CALC=%d=" % (a * b))
             self.send(f"echo CALC=$(({a}*{b}))=")
             try:
-                self.expect(b"CALC=%d=" % (a * b), 8)
+                self.expect(b"|".join(answers), 8)
                 return round(time.time() - self.start, 1)
             except TimeoutError:
                 pass
@@ -148,10 +151,10 @@ class Guest:
     def screenshot(self, path):
         return "return" in self.qmp("screendump", filename=str(path), format="png")
 
-    def halt(self, wait=30):
+    def halt(self):
         """PureDarwins shutdown kennt nur -h/-P/-r, kein "now". Danach muss QEMU selbst enden."""
         self.send("shutdown -h")
-        end = time.time() + wait
+        end = time.time() + self.patience
         while time.time() < end and self.proc.poll() is None:
             self.pump()
         for _ in range(5):
@@ -205,6 +208,7 @@ def main():
     p.add_argument("--highmem", default="on", choices=["on", "off"])
     p.add_argument("--smp", type=int, default=4)
     p.add_argument("--memory", type=int, default=4096)
+    p.add_argument("--bench", action="store_true", help="misst Rechenzeit und Programmstarts im Gast")
     p.add_argument("--boot-timeout", type=int, default=300)
     a = p.parse_args()
     for k in ("qemu", "qemu_img", "firmware", "vars"):
@@ -248,6 +252,12 @@ def main():
         g.screenshot(out / "boot1.png")
         t, rc = g.run(f"mkdir -p /var/root; echo {token} > /var/root/pdphone-test && sync && cat /var/root/pdphone-test")
         rec("file_write", rc == 0, f"exit {rc}")
+        if a.bench:
+            for name, cmd in (("zsh_100k", "i=0; while (( i < 100000 )); do (( i++ )); done"),
+                              ("fork_50", "i=0; while (( i < 50 )); do /bin/cat /dev/null; (( i++ )); done")):
+                t0 = time.time()
+                _, rc = g.run(cmd, a.boot_timeout)
+                print(f"MESSUNG {name}: {time.time() - t0:.2f} s, exit {rc}", flush=True)
         shutdown("shutdown1")
 
         g = Guest(a, disk, vfd, out, "boot2")
