@@ -4,6 +4,9 @@
 // bekommt Zeigerereignisse vom Desktop. Ohne Monitor laufen Beruehrungen auf dem iPhone durch dieselben Wege.
 import UIKit
 
+/// Nimmt Dateien an, die der Nutzer darauf fallen laesst.
+protocol FileDropTarget: UIView { func drop(files: [URL], at p: CGPoint) }
+
 enum Cursor: Equatable { case arrow, hand, text, horizontal, vertical, diagonalDown, diagonalUp, cross, move, none }
 
 protocol PointerTarget: UIView {
@@ -240,6 +243,9 @@ final class DeskList: UITableView, PointerTarget, UITableViewDataSource {
     var onOpen: ((Int) -> Void)?
     var onMenu: ((CGPoint) -> Void)?
     var opensOnClick = false
+    /// Der Nutzer zieht Zeilen heraus.
+    var onDrag: (() -> Void)?
+    private var pressedAt: CGPoint?, late: Int?
 
     init(rowHeight: CGFloat = 30) {
         super.init(frame: .zero, style: .plain)
@@ -265,12 +271,16 @@ final class DeskList: UITableView, PointerTarget, UITableViewDataSource {
         c.set(rows[i.row]); paint(c, i.row)
         return c
     }
+    func row(at p: CGPoint) -> Int? { index(p) }
     private func index(_ p: CGPoint) -> Int? { indexPathForRow(at: CGPoint(x: bounds.midX, y: p.y))?.row }
 
     // UITableView misst in Inhaltskoordinaten, `convert` rechnet den Versatz schon ein
     func pointer(_ e: PointerEvent, at p: CGPoint) {
+        if e.phase == .move, let a = pressedAt, hypot(p.x - a.x, p.y - a.y) > 6 { pressedAt = nil; late = nil; onDrag?(); return }
+        if e.phase == .up, e.button == .left { if let late { pick([late]) }; pressedAt = nil; late = nil; return }
         guard e.phase == .down || (e.phase == .up && e.button == .right) else { return }
         let i = index(p)
+        if e.phase == .down, e.button == .left, onDrag != nil, i != nil { pressedAt = p }
         if e.phase == .up { onMenu?(p); return }
         if e.button == .right { if let i, !picked.contains(i) { pick([i]) } else if i == nil { pick([]) }; return }
         guard let i else { pick([]); return }
@@ -279,7 +289,8 @@ final class DeskList: UITableView, PointerTarget, UITableViewDataSource {
             lead = i; picked = s; repaint(); onPick?()
         } else if e.modifiers.contains(.shift), let lead {
             picked = Set(min(lead, i)...max(lead, i)); repaint(); onPick?()
-        } else { pick([i]) }
+        } else if picked.contains(i), picked.count > 1, e.clicks == 1 { late = i } // vielleicht zieht er alle
+        else { pick([i]) }
         if e.clicks == 2 || opensOnClick { onOpen?(i) }
     }
     func hover(_ p: CGPoint?, modifiers: Modifiers) -> Cursor {

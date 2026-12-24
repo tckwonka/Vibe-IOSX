@@ -38,6 +38,7 @@ targets:
         CFBundleDocumentTypes:
           - {CFBundleTypeName: Datei, LSHandlerRank: Alternate, CFBundleTypeRole: Editor, LSItemContentTypes: [public.data, public.content]}
         NSAppTransportSecurity: {NSAllowsArbitraryLoadsInWebContent: true, NSAllowsLocalNetworking: true}
+        UIBackgroundModes: [audio]
         NSCameraUsageDescription: Für Videoanrufe auf Webseiten, die du im Browser öffnest.
         NSMicrophoneUsageDescription: Für Anrufe auf Webseiten, die du im Browser öffnest.
   DeskUITests:

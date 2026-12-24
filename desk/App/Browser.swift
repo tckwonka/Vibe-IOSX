@@ -12,9 +12,12 @@ final class BrowserContent: DeskContent {
     private var isAddressFocused = false, isEditing = false
     private var lastType: [ObjectIdentifier: String] = [:]
     private static var recentlyClosed: [URL] = []
-    override var titleAccessory: UIView? { tabBar }
+    /// Als App im Dock: ohne Tabs und Adresszeile.
+    private let isApp: Bool, appName: String, appURL: String
+    override var titleAccessory: UIView? { isApp ? nil : tabBar }
 
     init(_ p: [String: String]) {
+        isApp = p["app"] != nil; appName = p["app"] ?? ""; appURL = p["home"] ?? ""
         super.init(frame: .zero)
         back = DeskButton(symbol: "chevron.left", name: "Zurück") { [weak self] in self?.web?.goBack() }
         forward = DeskButton(symbol: "chevron.right", name: "Vor") { [weak self] in self?.web?.goForward() }
@@ -41,7 +44,7 @@ final class BrowserContent: DeskContent {
     override var payload: [String: String] {
         let urls = tabs.compactMap { $0.pending ?? $0.surface.webView.url }.filter { $0.scheme?.hasPrefix("http") == true }
         let mine = tabs[safe: current].flatMap { $0.pending ?? $0.surface.webView.url }
-        return ["urls": urls.map(\.absoluteString).joined(separator: "\n"), "tab": String(urls.firstIndex { $0 == mine } ?? 0)]
+        return (isApp ? ["app": appName, "home": appURL] : [:]).merging(["urls": urls.map(\.absoluteString).joined(separator: "\n"), "tab": String(urls.firstIndex { $0 == mine } ?? 0)]) { $1 }
     }
 
     // MARK: Tabs
@@ -52,7 +55,7 @@ final class BrowserContent: DeskContent {
         WebHub.shared.add(s)
         s.desktop = desktop
         s.webView.navigationDelegate = self; s.webView.uiDelegate = self
-        s.onOpen = { [weak self] u, bg in self?.newTab(u, background: bg) }
+        s.onOpen = { [weak self] u, bg in guard let self else { return }; if self.isApp { self.desktop?.browse(u.absoluteString) } else { self.newTab(u, background: bg) } }
         s.onFocusRequest = { [weak self] in self?.focusAddress(false) }
         s.onEditable = { [weak self] in self?.isEditing = $0 }
         s.isHidden = true
@@ -90,7 +93,7 @@ final class BrowserContent: DeskContent {
 
     private func refresh() {
         guard let w = web else { return }
-        title = w.title?.isEmpty == false ? w.title! : isStart ? "Neuer Tab" : Address.display(w.url)
+        title = isApp ? appName : w.title?.isEmpty == false ? w.title! : isStart ? "Neuer Tab" : Address.display(w.url)
         back.isEnabled = w.canGoBack; forward.isEnabled = w.canGoForward
         reload.setSymbol(w.isLoading ? "xmark" : "arrow.clockwise")
         star.setSymbol(Prefs.bookmarks.contains { $0.first == w.url?.absoluteString } ? "star.fill" : "star")
@@ -126,8 +129,8 @@ final class BrowserContent: DeskContent {
     override func layoutSubviews() {
         super.layoutSubviews()
         for t in tabs { t.surface.desktop = desktop }
-        let isFull = superview?.superview.flatMap { $0 as? WindowView }?.isFullscreen ?? false, h: CGFloat = isFull ? 0 : 38
-        tools.isHidden = isFull
+        let isFull = superview?.superview.flatMap { $0 as? WindowView }?.isFullscreen ?? false, h: CGFloat = isFull || isApp ? 0 : 38
+        tools.isHidden = isFull || isApp
         tools.frame = CGRect(x: 0, y: 0, width: bounds.width, height: h)
         back.frame = CGRect(x: 8, y: 5, width: 28, height: 28); forward.frame = CGRect(x: 38, y: 5, width: 28, height: 28); reload.frame = CGRect(x: 68, y: 5, width: 28, height: 28)
         more.frame = CGRect(x: bounds.width - 36, y: 5, width: 28, height: 28); star.frame = CGRect(x: bounds.width - 66, y: 5, width: 28, height: 28)
@@ -164,9 +167,18 @@ final class BrowserContent: DeskContent {
         let marks = Prefs.bookmarks.prefix(30).map { b in MenuItem(title: String((b.last ?? "").prefix(60))) { [weak self] in b.first.flatMap(URL.init(string:)).map { self?.load($0) } } }
         return [("Tab", [MenuItem(title: "Neuer Tab", shortcut: "⌘T") { [weak self] in self?.newTab(nil) }, MenuItem(title: "Tab schließen", shortcut: "⌘W") { [weak self] in if let self { self.closeTab(self.current) } },
                          MenuItem(title: "Geschlossenen Tab öffnen", shortcut: "⇧⌘T", isEnabled: !Self.recentlyClosed.isEmpty) { [weak self] in self?.reopen() }, .separator,
+                         MenuItem(title: "Als App ins Dock", isEnabled: !isApp && web?.url != nil) { [weak self] in self?.addToDock() },
                          MenuItem(title: "Auf dem iPhone bedienen") { [weak self] in if let s = self?.surface { Desk.shared.lendToPhone(s) } }, MenuItem(title: "An iPhone-App senden …", isEnabled: web?.url != nil) { [weak self] in if let u = self?.web?.url { Desk.shared.share([u]) } }]),
                 ("Ansicht", [MenuItem(title: "Größer", shortcut: "⌘+") { [weak self] in self?.zoom(1.1) }, MenuItem(title: "Kleiner", shortcut: "⌘-") { [weak self] in self?.zoom(1 / 1.1) }, MenuItem(title: "Originalgröße", shortcut: "⌘0") { [weak self] in self?.zoom(nil) }]),
                 ("Lesezeichen", marks.isEmpty ? [MenuItem(title: "Noch keine. Der Stern legt eins an.", isEnabled: false)] : Array(marks))]
+    }
+    private func addToDock() {
+        guard let u = web?.url else { return }
+        desktop?.ask("Als App ins Dock", "Die Seite öffnet dann in einem eigenen Fenster ohne Adresszeile.", field: String((web?.title ?? u.host ?? "").prefix(30)), buttons: ["Abbrechen", "Hinzufügen"]) { [weak self] i, n in
+            guard i == 1 else { return }
+            Prefs.webApps.removeAll { $0[0] == u.absoluteString }
+            Prefs.webApps.append([u.absoluteString, n.isEmpty ? u.host ?? "Web-App" : n]); self?.desktop?.rebuildDock()
+        }
     }
     private func reopen() { if let u = Self.recentlyClosed.popLast() { newTab(u) } }
     private func zoom(_ f: CGFloat?) { guard let w = web else { return }; w.pageZoom = f.map { min(3, max(0.5, w.pageZoom * $0)) } ?? 1 }

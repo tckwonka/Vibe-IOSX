@@ -140,4 +140,27 @@ final class DeskCoreTests: XCTestCase {
         XCTAssertEqual(e.find("eins", from: 10, backwards: true)?.location, 0)
         XCTAssertNil(e.find("drei", from: 0))
     }
+
+    func testCalculator() {
+        for (q, v) in [("3,5*(2+4)^2", 126), ("200 + 19%", 238), ("200-10%", 180), ("50% * 80", 40), ("-2^2", -4), ("2^-1", 0.5), ("1.000.000/4", 250_000), ("1.234,5+1", 1235.5), ("3.5*2", 7), ("√16+π-π", 4), ("8:2", 4)] {
+            XCTAssertEqual(Calculator.evaluate(q) ?? .nan, v, accuracy: 1e-9, q)
+        }
+        for q in ["", "2+", "(3", "1/0", "a", "3)4"] { XCTAssertNil(Calculator.evaluate(q), q) }
+        XCTAssertEqual(Calculator.format(0.1 + 0.2), "0,3"); XCTAssertEqual(Calculator.format(1_000_000), "1000000")
+        XCTAssertTrue(Calculator.looksLikeMath("3*4")); XCTAssertFalse(Calculator.looksLikeMath("-3")); XCTAssertFalse(Calculator.looksLikeMath("https://a.de/1"))
+    }
+
+    func testMatch() {
+        XCTAssertEqual(Match.score("ein", "Einstellungen"), 80); XCTAssertEqual(Match.score("ubung", "Meine Übung.txt"), 60)
+        XCTAssertNil(Match.score("xyz", "Browser")); XCTAssertEqual(Match.score("goo doc", "Google Docs"), 50)
+    }
+
+    func testZip() throws {
+        let z = try ZipArchive(Data(base64Encoded: "UEsDBBQAAAAIAIZNmF0AAAAAAgAAAAAAAAAHAAAAT3JkbmVyLwMAUEsDBBQAAAgIAIZNmF2ya4PWCwAAAHgAAAASAAAAT3JkbmVyL0dyw7zDn2UudHh0y0jMyclXyKA7CQBQSwMEFAAAAAAAAAAhAMJBJDUDAAAAAwAAAAcAAAByb2guYmluYWJjUEsDBBQAAAAIAIZNmF2379yDAwAAAAEAAAAKAAAAX19NQUNPU1gveDMEAFBLAQIUAxQAAAAIAIZNmF0AAAAAAgAAAAAAAAAHAAAAAAAAAAAAEAD9QQAAAABPcmRuZXIvUEsBAhQDFAAACAgAhk2YXbJrg9YLAAAAeAAAABIAAAAAAAAAAAAAAIABJwAAAE9yZG5lci9HcsO8w59lLnR4dFBLAQIUAxQAAAAAAAAAIQDCQSQ1AwAAAAMAAAAHAAAAAAAAAAAAAACAAWIAAAByb2guYmluUEsBAhQDFAAAAAgAhk2YXbfv3IMDAAAAAQAAAAoAAAAAAAAAAAAAAIABigAAAF9fTUFDT1NYL3hQSwUGAAAAAAQABADiAAAAtQAAAAkAS29tbWVudGFy")!)
+        XCTAssertEqual(z.entries.map { $0.path.joined(separator: "/") }, ["Ordner", "Ordner/Grüße.txt", "roh.bin"])
+        XCTAssertTrue(z.entries[0].isFolder); XCTAssertEqual(z.entries[1].size, 120); XCTAssertEqual(z.entries[1].method, 8)
+        let raw = try z.packed(z.entries[2]); XCTAssertEqual(raw, Data("abc".utf8)); XCTAssertEqual(ZipArchive.crc(raw), z.entries[2].crc)
+        XCTAssertThrowsError(try ZipArchive(Data(base64Encoded: "UEsDBBQAAAAAAIZNmF2DFtyMAQAAAAEAAAAJAAAAYS8uLi8uLi9ieFBLAQIUAxQAAAAAAIZNmF2DFtyMAQAAAAEAAAAJAAAAAAAAAAAAAACAAQAAAABhLy4uLy4uL2JQSwUGAAAAAAEAAQA3AAAAKAAAAAAA")!)); XCTAssertThrowsError(try ZipArchive(Data("kein zip, aber lang genug fuer das Ende".utf8)))
+        for n in stride(from: 0, to: z.data.count, by: 7) { if let half = try? ZipArchive(z.data.prefix(n)) { for e in half.entries { _ = try? half.packed(e) } } }
+    }
 }

@@ -63,7 +63,7 @@ final class KeySink: UITextView, UITextViewDelegate {
             let m = modifiers(k.modifierFlags)
             Desk.shared.modifiers = m
             let name = Self.names[k.keyCode], isShortcut = !m.isDisjoint(with: [.command, .control])
-            if name == nil, !isShortcut, !(m == .option && k.keyCode == .keyboardW) {
+            if name == nil, !isShortcut, !(m == .option && (k.keyCode == .keyboardW || k.keyCode == .keyboardSpacebar)) {
                 Desk.shared.lastKey = (k.characters, Self.code(k.keyCode)); rest.insert(p); continue
             }
             if markedTextRange != nil { rest.insert(p); continue }

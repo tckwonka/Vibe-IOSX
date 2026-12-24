@@ -3,16 +3,18 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// Alle Programme. Ein weiteres braucht nur einen Eintrag hier und eine Unterklasse von `DeskContent`.
-enum DeskApp: String, CaseIterable {
-    case browser, files, editor, viewer, settings
+enum DeskApp: String {
+    case browser, files, editor, notes, calculator, viewer, settings, webapp
 
-    static var allCases: [DeskApp] { [.browser, .files, .editor, .settings] } // im Dock
+    static let dock: [DeskApp] = [.browser, .files, .editor, .notes, .calculator, .settings]
 
-    var name: String { ["browser": "Browser", "files": "Dateien", "editor": "Texte", "viewer": "Vorschau", "settings": "Einstellungen"][rawValue]! }
-    var symbol: String { ["browser": "globe", "files": "folder.fill", "editor": "doc.text.fill", "viewer": "eye.fill", "settings": "gearshape.fill"][rawValue]! }
+    var name: String { ["browser": "Browser", "files": "Dateien", "editor": "Texte", "notes": "Notizen", "calculator": "Rechner", "webapp": "Web-App", "viewer": "Vorschau", "settings": "Einstellungen"][rawValue]! }
+    var symbol: String { ["browser": "globe", "files": "folder.fill", "editor": "doc.text.fill", "notes": "note.text", "calculator": "plus.forwardslash.minus", "webapp": "app.badge", "viewer": "eye.fill", "settings": "gearshape.fill"][rawValue]! }
     var size: CGSize {
         switch self {
-        case .browser: return CGSize(width: 1180, height: 760)
+        case .browser, .webapp: return CGSize(width: 1180, height: 760)
+        case .notes: return CGSize(width: 780, height: 540)
+        case .calculator: return CGSize(width: 330, height: 460)
         case .files: return CGSize(width: 860, height: 540)
         case .editor: return CGSize(width: 760, height: 620)
         case .viewer: return CGSize(width: 900, height: 720)
@@ -21,7 +23,9 @@ enum DeskApp: String, CaseIterable {
     }
     func make(_ payload: [String: String]) -> DeskContent {
         switch self {
-        case .browser: return BrowserContent(payload)
+        case .browser, .webapp: return BrowserContent(payload)
+        case .notes: return NotesContent(payload)
+        case .calculator: return CalculatorContent()
         case .files: return FilesContent(payload)
         case .editor: return EditorContent(payload)
         case .viewer: return ViewerContent(payload)
@@ -290,13 +294,15 @@ final class SettingsContent: DeskContent {
         note("Bleibt eine Maus ohne Wirkung, schalte auf dem iPhone unter Bedienungshilfen, Tippen, „AssistiveTouch“ ein.")
         head("Browser")
         row("Suche mit", choice(Address.Engine.allCases.map(\.rawValue), Address.Engine.allCases.firstIndex(of: Prefs.engine) ?? 0) { Prefs.engine = Address.Engine.allCases[$0] })
+        row("Werbung und Tracker", choice(["Blockieren", "Zulassen"], Prefs.blocksAds ? 0 : 1) { Prefs.blocksAds = $0 == 0; WebHub.shared.updateRules() })
+        note("Kleine eingebaute Liste. Zeigt eine Seite deshalb etwas nicht, schalte sie hier ab und lade neu.")
         row("Cookies, Anmeldungen und Zwischenspeicher", [DeskButton(title: "Löschen …") { [weak self] in
             self?.desktop?.ask("Browserdaten löschen?", "Du wirst überall abgemeldet. Dateien und Lesezeichen bleiben.", buttons: ["Abbrechen", "Löschen"]) { i, _ in if i == 1 { BrowserContent.clearData { [weak self] in self?.desktop?.say("Browserdaten gelöscht.") } } }
         }])
         head("Gut zu wissen")
         note("Andere iPhone-Apps kann iOS hier nicht anzeigen. Wechselst du auf dem iPhone die App, zeigt der Monitor so lange das iPhone. Fenster und Texte sind danach wieder da.")
         note("Kopierter Text gilt überall, auch in anderen iPhone-Apps. Fragt iOS beim Einfügen nach, kannst du das in den iPhone-Einstellungen unter VibeDesk dauerhaft erlauben.")
-        note("Fenster: ⌃⌥ und Pfeile zum Anordnen, ⌥Tab zum Wechseln, ⌃⌘F Vollbild. Mit einer PC-Tastatur geht Strg statt Befehl.")
+        note("Fenster: ⌃⌥ und Pfeile zum Anordnen, ⌥Tab zum Wechseln, ⌃↑ Übersicht, ⌃⌘F Vollbild. ⌃Leertaste oder ⌥Leertaste öffnet die Suche. Mit einer PC-Tastatur geht Strg statt Befehl.")
         note("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · Apache-2.0")
     }
     override func traitCollectionDidChange(_ t: UITraitCollection?) { super.traitCollectionDidChange(t) }

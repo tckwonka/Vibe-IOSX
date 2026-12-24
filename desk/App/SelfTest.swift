@@ -138,6 +138,9 @@ import WebKit
             await drag(try await point("para", dx: 0.002), try await point("para", dx: 0.2)); try await settle(); UIPasteboard.general.string = "leer"; key("c", .command); try await settle(); await wait(0.2)
             let s = UIPasteboard.general.string ?? ""; if !s.hasPrefix("Alpha") { throw Miss(s: "kopiert: \(s)") }
         }
+        await check("Web: Ziehen und Ablegen") {
+            await drag(try await point("dq"), try await point("dz")); try await settle(); try same(await text("dz.textContent"), "Fracht")
+        }
         await check("Web: Hover-Menü") {
             Desk.shared.movePointer(to: try await point("menu")); await wait(0.4); try same(await text("getComputedStyle(sub).display"), "block")
         }
@@ -183,6 +186,36 @@ import WebKit
             try same(fm.fileExists(atPath: doc.appendingPathComponent("Test ä 2.txt").path), false, "Papierkorb")
             guard let t = try fm.contentsOfDirectory(at: FileStore.trash, includingPropertiesForKeys: nil).first(where: { $0.lastPathComponent.hasPrefix("Test ä 2") }) else { throw Miss(s: "nicht im Papierkorb") }
             try FileStore.restore(t); try same(fm.fileExists(atPath: doc.appendingPathComponent("Test ä 2.txt").path), true, "zurückgelegt")
+        }
+        await check("Dateien: auf Ordner ziehen, ZIP packen und entpacken") {
+            let doc = FileStore.documents, fm = FileManager.default
+            d.open(.files, payload: ["path": "dok:"]); await wait(0.3)
+            func row(_ n: String) throws -> CGPoint { guard let v = find(n, in: d.front) else { throw Miss(s: "Zeile \(n) fehlt") }; return v.convert(CGPoint(x: 20, y: v.bounds.midY), to: d) }
+            await drag(try row("Test ä 2.txt"), try row("Ordner A")); await wait(0.2)
+            let moved = doc.appendingPathComponent("Ordner A/Test ä 2.txt"); try same(fm.fileExists(atPath: moved.path), true, "verschoben")
+            let z: URL = try await withCheckedThrowingContinuation { c in Zip.pack([doc.appendingPathComponent("Ordner A")], in: doc) { c.resume(with: $0) } }
+            let o: URL = try await withCheckedThrowingContinuation { c in Zip.unpack(z) { c.resume(with: $0) } }
+            let all = fm.enumerator(at: o, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []
+            guard let t = all.first(where: { $0.pathExtension == "txt" }) else { throw Miss(s: "leeres Archiv") }
+            try same(try Data(contentsOf: t), try Data(contentsOf: moved), "Inhalt")
+        }
+        await check("Suche: Programm starten und rechnen") {
+            d.toggleLauncher(); type("rech"); key("Enter"); try same(d.front is CalculatorContent, true, "Rechner vorn")
+            type("3,5*2"); key("Enter"); key("c", .command); try same(UIPasteboard.general.string, "7", "Ergebnis"); key("Escape")
+            d.requestClose(d.stack.front!.id)
+            d.toggleLauncher(); type("12*12"); key("Enter"); try same(UIPasteboard.general.string, "144")
+        }
+        await check("Notizen: schreiben, automatisch gesichert") {
+            d.open(.notes); key("n", .command); type("Einkauf"); key("Enter"); type("Milch"); await wait(1.2)
+            try same(try? String(contentsOf: FileStore.documents.appendingPathComponent("Notizen/Einkauf.txt"), encoding: .utf8), "Einkauf\nMilch")
+        }
+        await check("Übersicht: anderes Fenster wählen") {
+            let old = d.stack.front?.id; d.toggleOverview(); key("ArrowRight"); key("Enter"); if d.stack.front?.id == old { throw Miss(s: "Fenster nicht gewechselt") }
+        }
+        await check("Web-App: eigenes Fenster ohne Tabs") {
+            d.launch(webApp: [base, "Probe"]); try await until("lädt", 15) { web.url != nil && !web.isLoading }
+            try same(browser.title, "Probe"); let n = d.stack.windows.count; d.launch(webApp: [base, "Probe"]); try same(d.stack.windows.count, n, "Fenster")
+            d.requestClose(d.stack.front!.id)
         }
         await check("Sitzung: sichern und wiederherstellen") {
             let n = d.stack.windows.count, data = d.save(); d.closeAll(); try same(d.stack.windows.count, 0)

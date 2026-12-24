@@ -135,6 +135,7 @@ final class FilesContent: DeskContent {
         list.onOpen = { [weak self] i in self?.open(i) }
         list.onMenu = { [weak self] _ in self?.contextMenu() }
         list.onPick = { [weak self] in self?.refreshBar() }
+        if pick == nil { list.onDrag = { [weak self] in guard let self, !self.selection.isEmpty else { return }; self.desktop?.carry(self.selection) } }
         NotificationCenter.default.addObserver(self, selector: #selector(filesChanged), name: FileStore.didChange, object: nil)
         reload()
     }
@@ -199,7 +200,7 @@ final class FilesContent: DeskContent {
     private func goUp() { if up.isEnabled { let old = dir; go(dir.deletingLastPathComponent()); reload(select: old) } }
     private func open(_ i: Int) {
         guard let x = items[safe: i] else { return }
-        if x.isFolder { go(x.url) } else if pick != nil { choose() } else if isTrash { desktop?.say("Erst aus dem Papierkorb zurücklegen.") } else { Self.open(x.url, in: desktop) }
+        if x.isFolder { go(x.url) } else if pick != nil { choose() } else if isTrash { desktop?.say("Erst aus dem Papierkorb zurücklegen.") } else if x.url.pathExtension.lowercased() == "zip" { unpack(x.url) } else { Self.open(x.url, in: desktop) }
     }
     static func open(_ u: URL, in d: DesktopView?) { d?.open(FileStore.isText(u) ? .editor : .viewer, payload: ["path": FileStore.store(u)]) }
     private func choose() {
@@ -210,6 +211,29 @@ final class FilesContent: DeskContent {
     }
 
     // MARK: Aktionen
+
+    /// Innerhalb der Dateien wird verschoben, wie am PC auf demselben Laufwerk.
+    func drop(files: [URL], at p: CGPoint) {
+        var to = dir
+        let a = convert(p, to: list), b = convert(p, to: side)
+        if side.bounds.contains(b), let i = side.row(at: b), let x = places[safe: i] { to = x.url }
+        else if list.bounds.contains(a), let i = list.row(at: a), let x = items[safe: i], x.isFolder { to = x.url }
+        attempt("Verschieben") {
+            for u in files where u.deletingLastPathComponent().path != to.path && u.path != to.path {
+                guard !(to.path + "/").hasPrefix(u.path + "/") else { throw FileStore.Problem("Ein Ordner passt nicht in sich selbst.") }
+                if to.path == FileStore.trash.path { try FileStore.toTrash(u) } else { try FileStore.fm.moveItem(at: u, to: FileStore.free(u.lastPathComponent, in: to)) }
+            }
+        }
+    }
+    private func pack() { let s = selection; desktop?.say("Wird gepackt …"); Zip.pack(s, in: dir) { [weak self] r in self?.zipped(r) } }
+    private func unpack(_ u: URL) { desktop?.say("Wird entpackt …"); Zip.unpack(u) { [weak self] r in self?.zipped(r) } }
+    private func zipped(_ r: Result<URL, Error>) {
+        FileStore.changed()
+        switch r {
+        case .success(let u): desktop?.say("„\(u.lastPathComponent)“ ist fertig."); if u.deletingLastPathComponent().path == dir.path { reload(select: u) }
+        case .failure(let e): desktop?.ask("ZIP hat nicht geklappt", e.localizedDescription, buttons: ["OK"]) { _, _ in }
+        }
+    }
 
     private func attempt(_ what: String, _ f: () throws -> Void) {
         do { try f() } catch { desktop?.ask(what + " hat nicht geklappt", error.localizedDescription, buttons: ["OK"]) { _, _ in } }
@@ -290,8 +314,9 @@ final class FilesContent: DeskContent {
             if !(items[safe: i]?.isFolder ?? true) { m += [MenuItem(title: "Im Texteditor öffnen") { [weak self] in self?.desktop?.open(.editor, payload: ["path": FileStore.store(s[0])]) }] }
             m += [MenuItem(title: "Umbenennen …", shortcut: "F2") { [weak self] in self?.rename() }]
         }
+        if one, s[0].pathExtension.lowercased() == "zip" { m += [MenuItem(title: "Entpacken") { [weak self] in self?.unpack(s[0]) }] }
         if !s.isEmpty {
-            m += [MenuItem(title: "Kopieren", shortcut: "⌘C") { [weak self] in self?.clip(cut: false) }, MenuItem(title: "Ausschneiden", shortcut: "⌘X") { [weak self] in self?.clip(cut: true) },
+            m += [MenuItem(title: "Als ZIP packen") { [weak self] in self?.pack() }, MenuItem(title: "Kopieren", shortcut: "⌘C") { [weak self] in self?.clip(cut: false) }, MenuItem(title: "Ausschneiden", shortcut: "⌘X") { [weak self] in self?.clip(cut: true) },
                   MenuItem(title: "An iPhone-App senden …") { [weak self] in self?.share() }, MenuItem(title: "In den Papierkorb", shortcut: "⌘⌫") { [weak self] in self?.trash() }, .separator]
         }
         m += [MenuItem(title: "Einfügen", shortcut: "⌘V") { [weak self] in self?.paste() }, MenuItem(title: "Neuer Ordner …") { [weak self] in self?.newFolder() }]
@@ -313,3 +338,6 @@ final class FilesContent: DeskContent {
         return list.key(k)
     }
 }
+
+extension FilesContent: FileDropTarget {}
+extension WebSurface: FileDropTarget { func drop(files: [URL], at p: CGPoint) { drop(files, at: p) } }

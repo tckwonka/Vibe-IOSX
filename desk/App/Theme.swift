@@ -47,5 +47,8 @@ enum Prefs {
     /// 0 wie das iPhone, 1 hell, 2 dunkel
     static var style: Int { get { d.integer(forKey: "style") } set { d.set(newValue, forKey: "style") } }
     static var bookmarks: [[String]] { get { d.array(forKey: "bookmarks") as? [[String]] ?? [] } set { d.set(newValue, forKey: "bookmarks") } }
+    /// Webseiten im Dock: Adresse, Name
+    static var webApps: [[String]] { get { (d.array(forKey: "webApps") as? [[String]] ?? []).filter { $0.count == 2 } } set { d.set(newValue, forKey: "webApps") } }
+    static var blocksAds: Bool { get { d.object(forKey: "blocksAds") as? Bool ?? true } set { d.set(newValue, forKey: "blocksAds") } }
     static var folders: [Data] { get { d.array(forKey: "folders") as? [Data] ?? [] } set { d.set(newValue, forKey: "folders") } }
 }

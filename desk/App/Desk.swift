@@ -1,5 +1,6 @@
 // VibeDesk, Apache-2.0.
 import UIKit
+import AVFoundation
 import PhotosUI
 import UniformTypeIdentifiers
 
@@ -74,7 +75,9 @@ final class Desk: NSObject {
             guard let self, let c = self.desktop.contents(BrowserContent.self).first(where: { $0.tabs.contains { $0.surface.webView === w } }) else { return }
             self.desktop.setFullscreen(c.windowID, on)
         }
-        mouse.start()
+        mouse.start(); WebHub.shared.updateRules()
+        // Musik und Videos aus dem Browser laufen weiter, wenn das iPhone gesperrt oder eine andere App vorn ist
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
         #if DEBUG
         if SelfTest.isRequested { SelfTest.run(); return }
         #endif

@@ -9,8 +9,9 @@ final class DesktopView: UIView {
     private var views: [UUID: WindowView] = [:]
     private let wallpaper = CAGradientLayer(), windowLayer = UIView(), snap = UIView()
     private let bar = UIView(), dock = UIView(), clock = UILabel(), battery = UILabel()
-    private var barButtons: [DeskButton] = [], dockButtons: [(app: DeskApp, button: DeskButton, dot: UIView)] = []
+    private var barButtons: [DeskButton] = [], dockButtons: [(app: String, button: DeskButton, dot: UIView)] = []
     private let overlay = PassView(), pointerView = PointerView()
+    private var launcher: LauncherView?, overview: OverviewView?, carried: (urls: [URL], label: UIView)?
     private var menu: MenuView?, dialog: DialogView?, toast: UIView?
     private var capture: PointerTarget?, hovered: PointerTarget?
     private(set) var pointer = CGPoint(x: 400, y: 300)
@@ -31,17 +32,9 @@ final class DesktopView: UIView {
         for l in [clock, battery] { l.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium); l.textColor = Theme.text; l.textAlignment = .right; bar.addSubview(l) }
         for v in [windowLayer, snap, dock, bar, overlay, pointerView] { addSubview(v) }
         pointerView.isUserInteractionEnabled = false; snap.isUserInteractionEnabled = false
-        for app in DeskApp.allCases {
-            let b = DeskButton(symbol: app.symbol, name: app.name, size: 21), dot = UIView()
-            b.action = { [weak self] in self?.launch(app) }
-            b.secondary = { [weak self] _ in self?.dockMenu(app, b) }
-            dot.backgroundColor = Theme.accent; dot.layer.cornerRadius = 2
-            dock.addSubview(b); dock.addSubview(dot)
-            dockButtons.append((app, b, dot))
-        }
         UIDevice.current.isBatteryMonitoringEnabled = true
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.tick() }
-        tick(); applySettings(); rebuildBar()
+        tick(); applySettings(); rebuildBar(); rebuildDock()
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -66,7 +59,7 @@ final class DesktopView: UIView {
         }
         for w in stack.windows where w.tile == nil { stack.update(w.id) { $0.frame = WindowStack.fit($0.frame, in: area) } }
         dismissMenu(); arrange()
-        dialog?.frame = bounds
+        dialog?.frame = bounds; launcher?.frame = bounds; overview?.frame = bounds
         setPointer(CGPoint(x: min(pointer.x, bounds.width - 1), y: min(pointer.y, bounds.height - 1)))
     }
     func applySettings() {
@@ -156,7 +149,7 @@ final class DesktopView: UIView {
             let f = fullscreen == w.id ? bounds : stack.frame(of: w.id, in: area)
             if v.frame != f { v.frame = f }
         }
-        for d in dockButtons { d.dot.isHidden = !stack.windows.contains { $0.app == d.app.rawValue } }
+        for d in dockButtons { d.dot.isHidden = !stack.windows.contains { dockKey($0) == d.app } }
     }
     private func focusFront() {
         let f = stack.front?.id
@@ -194,7 +187,10 @@ final class DesktopView: UIView {
         add("Fenster") { [weak self] in self?.windowMenu(f.id) ?? [] }
     }
     private func systemMenu() -> [MenuItem] {
-        [MenuItem(title: "Einstellungen …") { [weak self] in self?.launchSingle(.settings) },
+        [MenuItem(title: "Suchen …", shortcut: "⌃Leertaste") { [weak self] in self?.toggleLauncher() },
+         MenuItem(title: "Alle Fenster zeigen", shortcut: "⌃↑") { [weak self] in self?.toggleOverview() },
+         MenuItem(title: "Bildschirmfoto") { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self?.screenshot() } }, .separator,
+         MenuItem(title: "Einstellungen …") { [weak self] in self?.launchSingle(.settings) },
          MenuItem(title: "Alle Fenster ablegen") { [weak self] in guard let self else { return }; for w in self.stack.windows { self.minimize(w.id) } }]
     }
     private func appMenu(_ app: DeskApp, _ id: UUID) -> [MenuItem] {
@@ -217,6 +213,99 @@ final class DesktopView: UIView {
         showMenu(m, below: b)
     }
     func launchSingle(_ app: DeskApp) { if let w = stack.windows.last(where: { $0.app == app.rawValue }) { raise(w.id) } else { open(app) } }
+
+    // MARK: Dock, Suche, Uebersicht
+
+    /// Web-Apps haben je Adresse einen eigenen Platz.
+    private func dockKey(_ w: WindowState) -> String { w.app == DeskApp.webapp.rawValue ? w.payload["home"] ?? "" : w.app }
+    func rebuildDock() {
+        dockButtons.forEach { $0.button.removeFromSuperview(); $0.dot.removeFromSuperview() }
+        dockButtons = []
+        func add(_ key: String, _ b: DeskButton) {
+            let dot = UIView()
+            dot.backgroundColor = Theme.accent; dot.layer.cornerRadius = 2; dot.isHidden = true
+            dock.addSubview(b); dock.addSubview(dot); dockButtons.append((key, b, dot))
+        }
+        let search = DeskButton(symbol: "magnifyingglass", name: "Suche öffnen", size: 19)
+        search.action = { [weak self] in self?.toggleLauncher() }
+        add("suche", search)
+        for app in DeskApp.dock {
+            let b = DeskButton(symbol: app.symbol, name: app.name, size: 21)
+            b.action = { [weak self] in self?.launch(app) }
+            b.secondary = { [weak self, weak b] _ in if let b { self?.dockMenu(app, b) } }
+            add(app.rawValue, b)
+        }
+        for w in Prefs.webApps {
+            let b = DeskButton(title: String(w[1].prefix(1)).uppercased(), name: w[1], size: 19)
+            b.isOn = true
+            b.action = { [weak self] in self?.launch(webApp: w) }
+            b.secondary = { [weak self, weak b] _ in
+                guard let self, let b else { return }
+                self.showMenu([MenuItem(title: w[1], isEnabled: false), MenuItem(title: "Aus dem Dock entfernen") { [weak self] in Prefs.webApps.removeAll { $0 == w }; self?.rebuildDock() }], below: b)
+            }
+            add(w[0], b)
+        }
+        setNeedsLayout()
+    }
+    func launch(webApp w: [String]) {
+        if let old = stack.windows.last(where: { dockKey($0) == w[0] }) { raise(old.id) } else { open(.webapp, payload: ["app": w[1], "home": w[0], "url": w[0]]) }
+    }
+    func browse(_ s: String) {
+        guard let u = URL(string: s) else { return }
+        if let id = stack.windows.last(where: { $0.app == DeskApp.browser.rawValue })?.id, let b = views[id]?.content as? BrowserContent { raise(id); b.newTab(u) } else { open(.browser, payload: ["url": s]) }
+    }
+    var windowTitles: [(UUID, String)] { stack.windows.compactMap { w in views[w.id].map { (w.id, $0.content.title) } } }
+    func toggleLauncher() {
+        if launcher != nil { closeLauncher(); return }
+        guard dialog == nil else { return }
+        dismissMenu(); closeOverview()
+        let l = LauncherView(self)
+        l.onClose = { [weak self] in self?.closeLauncher() }
+        l.frame = bounds; insertSubview(l, belowSubview: overlay); launcher = l
+    }
+    private func closeLauncher() { launcher?.removeFromSuperview(); launcher = nil }
+    func toggleOverview() {
+        if overview != nil { closeOverview(); return }
+        guard dialog == nil else { return }
+        dismissMenu(); closeLauncher()
+        let shots = stack.windows.reversed().compactMap { w -> (id: UUID, title: String, view: UIView)? in
+            guard let v = views[w.id] else { return nil }
+            let hidden = v.isHidden
+            v.isHidden = false
+            defer { v.isHidden = hidden }
+            return v.snapshotView(afterScreenUpdates: hidden).map { (w.id, v.content.title, $0) }
+        }
+        guard !shots.isEmpty else { return }
+        let o = OverviewView(shots)
+        o.onPick = { [weak self] id in self?.closeOverview(); if let id { self?.raise(id) } }
+        o.frame = bounds; insertSubview(o, belowSubview: overlay); overview = o
+    }
+    private func closeOverview() { overview?.removeFromSuperview(); overview = nil }
+
+    /// Dateien haengen am Zeiger, bis die Taste losgelassen wird.
+    func carry(_ urls: [URL]) {
+        let l = UILabel()
+        l.text = urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) Objekte"; l.font = Theme.font(12, .medium); l.textColor = .white; l.textAlignment = .center
+        l.backgroundColor = Theme.accent; l.layer.cornerRadius = 8; l.clipsToBounds = true
+        l.frame = CGRect(x: pointer.x + 12, y: pointer.y + 8, width: min(260, l.intrinsicContentSize.width + 20), height: 24)
+        insertSubview(l, belowSubview: pointerView); carried = (urls, l)
+    }
+    private func dropCarried() {
+        guard let c = carried else { return }
+        c.label.removeFromSuperview(); carried = nil
+        var v = hitTest(pointer, with: nil)
+        while let x = v { if let t = x as? FileDropTarget { t.drop(files: c.urls, at: convert(pointer, to: t)); return }; v = x.superview }
+    }
+    func screenshot() {
+        let r = UIGraphicsImageRenderer(bounds: bounds), wasHidden = pointerView.isHidden
+        pointerView.isHidden = true
+        let d = r.pngData { _ in drawHierarchy(in: bounds, afterScreenUpdates: true) }
+        pointerView.isHidden = wasHidden
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let u = FileStore.free("Bildschirmfoto \(f.string(from: Date())).png", in: FileStore.documents)
+        guard (try? d.write(to: u)) != nil else { say("Bildschirmfoto nicht gesichert."); return }
+        FileStore.changed(); say("Bildschirmfoto liegt in Dokumente.", action: ("Öffnen", { [weak self] in FilesContent.open(u, in: self) }))
+    }
 
     // MARK: Menues, Dialoge, Hinweise
 
@@ -265,7 +354,7 @@ final class DesktopView: UIView {
     private func target(at p: CGPoint) -> PointerTarget? {
         var v = hitTest(p, with: nil)
         // Der Rand eines Fensters greift ein paar Punkte weiter als das Bild
-        if menu == nil, dialog == nil, fullscreen == nil, !bar.frame.contains(p), !(dock.frame.contains(p)) {
+        if menu == nil, dialog == nil, launcher == nil, overview == nil, fullscreen == nil, !bar.frame.contains(p), !(dock.frame.contains(p)) {
             for w in stack.windows.reversed() where !w.minimized {
                 guard let view = views[w.id] else { continue }
                 if !WindowStack.edges(at: p, of: view.frame).isEmpty { return view }
@@ -287,7 +376,8 @@ final class DesktopView: UIView {
         setPointer(e.location); e.location = pointer
         if let capture {
             capture.pointer(e, at: convert(pointer, to: capture))
-            if e.phase == .up { self.capture = nil; updateHover(e.modifiers) }
+            if let l = carried?.label { l.frame.origin = CGPoint(x: pointer.x + 12, y: pointer.y + 8) }
+            if e.phase == .up { self.capture = nil; dropCarried(); updateHover(e.modifiers) }
             return
         }
         switch e.phase {
@@ -340,6 +430,10 @@ final class DesktopView: UIView {
         if let menu { menu.key(k); return }
         if let dialog { dialog.key(k); return }
         let m = k.modifiers
+        if k.code == "Space", m == .control || m == .option { toggleLauncher(); return }
+        if let launcher { launcher.key(k); return }
+        if let overview { overview.key(k); return }
+        if k.key == "F3" || (k.key == "ArrowUp" && m == .control) { toggleOverview(); return }
         if let id = stack.front?.id {
             if m == [.control, .option], k.key.hasPrefix("Arrow") {
                 tile(id, k.key == "ArrowLeft" ? .left : k.key == "ArrowRight" ? .right : k.key == "ArrowUp" ? .full : nil)
@@ -357,9 +451,9 @@ final class DesktopView: UIView {
         else if !f.key(k), k.key == "Escape", let fullscreen { setFullscreen(fullscreen, false) }
     }
     func text(_ s: String) {
-        if let menu { menu.text(s) } else if let dialog { dialog.text(s) } else { front?.text(s) }
+        if let menu { menu.text(s) } else if let dialog { dialog.text(s) } else if let launcher { launcher.text(s) } else if overview == nil { front?.text(s) }
     }
-    func paste() { if let dialog { if let s = UIPasteboard.general.string { dialog.text(s) } } else { front?.paste() } }
+    func paste() { if dialog != nil || launcher != nil { if let s = UIPasteboard.general.string { text(s) } } else if overview == nil { front?.paste() } }
 
     // MARK: Sitzung
 

@@ -60,7 +60,7 @@ final class WebSurface: UIView, PointerTarget {
     private struct Frame { var info: WKFrameInfo?; var origin = CGPoint.zero; var scale: CGFloat = 1 }
     private enum Job {
         case pointer(PointerEvent, CGPoint), wheel(CGPoint, CGPoint, Modifiers), key(KeyStroke, String?), text(String)
-        case call(String, Any?, (([String: Any]) -> Void)?), poll
+        case call(String, Any?, (([String: Any]) -> Void)?), poll, drop([[String: String]], CGPoint)
     }
     private var jobs: [Job] = [], running = false
     private(set) var frames: [String: WKFrameInfo] = [:]
@@ -149,6 +149,7 @@ final class WebSurface: UIView, PointerTarget {
         case .text(let s): await focused("text", s)
         case let .call(f, a, done):
             done?(await focused(f, a))
+        case let .drop(list, p): _ = await descend("dropFiles", CGPoint(x: p.x / scale, y: p.y / scale), ["m": 0, "list": list], from: Frame())
         case .poll: await focused("state", nil)
         }
     }
@@ -262,10 +263,7 @@ final class WebSurface: UIView, PointerTarget {
     private func pickFiles(multiple: Bool) {
         desktop?.open(.files, payload: ["pick": multiple ? "many" : "one"])
         (desktop?.front as? FilesContent)?.onPick = { [weak self] urls in
-            // Kopie im Speicher, deshalb eine Obergrenze
-            let size = urls.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
-            guard size <= 60_000_000 else { self?.desktop?.say("Über 60 MB bitte auf dem iPhone hochladen: Rechtsklick auf die Seite, „Auf dem iPhone bedienen“."); return }
-            let list = urls.compactMap { u in (try? Data(contentsOf: u)).map { ["name": u.lastPathComponent, "type": FileStore.mime(u), "data": $0.base64EncodedString()] } }
+            guard let list = Self.package(urls) else { self?.desktop?.say("Über 60 MB bitte auf dem iPhone hochladen: Rechtsklick auf die Seite, „Auf dem iPhone bedienen“."); return }
             self?.add(.call("files", list, nil))
         }
     }
@@ -297,6 +295,17 @@ final class WebSurface: UIView, PointerTarget {
     }
     func copy(cut: Bool) { add(.call("copy", cut, { r in if let s = r["text"] as? String, !s.isEmpty { UIPasteboard.general.string = s } })) }
     func paste() { if let s = UIPasteboard.general.string { add(.call("paste", s, nil)) } }
+    /// Dateien aus dem Desktop auf die Seite fallen lassen.
+    func drop(_ urls: [URL], at p: CGPoint) {
+        guard let list = Self.package(urls) else { desktop?.say("Über 60 MB oder Ordner gehen so nicht."); return }
+        add(.drop(list, p))
+    }
+    private static func package(_ urls: [URL]) -> [[String: String]]? {
+        // Die Dateien wandern als Text durch den Speicher, deshalb eine Obergrenze
+        let size = urls.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+        let list = urls.compactMap { u in (try? Data(contentsOf: u)).map { ["name": u.lastPathComponent, "type": FileStore.mime(u), "data": $0.base64EncodedString()] } }
+        return size <= 60_000_000 && list.count == urls.count ? list : nil
+    }
     func selectAll() { add(.call("selectAll", nil, nil)) }
 }
 
@@ -318,6 +327,20 @@ final class WebHub: NSObject, WKScriptMessageHandler {
         c.applicationNameForUserAgent = "Version/27.0 Safari/605.1.15"
         return c
     }()
+    /// Bekannte Werbe- und Trackingdienste, nur wenn eine fremde Seite sie einbindet.
+    private static let ads = ["doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com", "googletagservices.com", "adnxs.com", "adsrvr.org", "criteo.com", "criteo.net", "taboola.com", "outbrain.com", "rubiconproject.com", "pubmatic.com", "openx.net", "casalemedia.com", "smartadserver.com", "scorecardresearch.com", "amazon-adsystem.com", "moatads.com", "adform.net", "yieldlab.net", "teads.tv", "sharethrough.com", "3lift.com", "bidswitch.net", "hotjar.com", "quantserve.com", "ioam.de", "adition.com", "theadex.com", "advertising.com", "33across.com", "id5-sync.com", "demdex.net", "bluekai.com"]
+    private var rules: WKContentRuleList?
+    func updateRules() {
+        let c = configuration.userContentController
+        if let rules { c.remove(rules); self.rules = nil }
+        guard Prefs.blocksAds else { return }
+        let list = Self.ads.map { ["trigger": ["url-filter": "^https?://([^/]+\\.)?" + $0.replacingOccurrences(of: ".", with: "\\.") + "[/:]", "load-type": ["third-party"]], "action": ["type": "block"]] as [String: Any] }
+        guard let d = try? JSONSerialization.data(withJSONObject: list), let s = String(data: d, encoding: .utf8) else { return }
+        WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "werbung", encodedContentRuleList: s) { [weak self] r, e in
+            guard let self, let r, Prefs.blocksAds else { if let e { print("Werbeliste: \(e)") }; return }
+            self.rules = r; c.add(r)
+        }
+    }
     var onFullscreen: ((WKWebView, Bool) -> Void)?
     func add(_ s: WebSurface) { surfaces.add(s) }
     func surface(_ w: WKWebView?) -> WebSurface? { surfaces.allObjects.first { $0.webView === w } }
