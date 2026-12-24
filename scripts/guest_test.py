@@ -126,14 +126,21 @@ class Guest:
     def screenshot(self, path):
         return "return" in self.qmp("screendump", filename=str(path), format="png")
 
-    def stop(self, wait):
-        try:
-            self.proc.wait(wait)
-            return True
-        except subprocess.TimeoutExpired:
+    def halt(self, wait=30):
+        """PureDarwins shutdown kennt nur -h/-P/-r, kein "now". Sauber heisst: / ausgehaengt und QEMU Exit 0."""
+        self.buf = b""
+        self.send("shutdown -h")
+        end = time.time() + wait
+        while time.time() < end and self.proc.poll() is None:
+            self.pump()
+        for _ in range(5):
+            self.pump()
+        clean = b"vfs_unmountall(system) end" in self.buf
+        rc = self.proc.poll()
+        if rc is None:
             self.proc.kill()
             self.proc.wait()
-            return False
+        return clean and rc == 0, f"ausgehaengt={clean}, QEMU-Exit={rc}"
 
 
 def sha256(p):
@@ -196,15 +203,13 @@ def main():
         g.screenshot(out / "boot1.png")
         t, rc = g.run(f"mkdir -p /var/root; echo {token} > /var/root/pdphone-test && sync && cat /var/root/pdphone-test")
         rec("file_write", rc == 0, f"exit {rc}")
-        g.send("shutdown -h now")
-        rec("shutdown1", g.stop(90), "sauber beendet oder nach 90 s abgebrochen")
+        rec("shutdown1", *g.halt())
 
         g = Guest(a, disk, vfd, out, "boot2")
         rec("boot2_shell", True, f"{g.wait_shell(a.boot_timeout)} s")
         t, rc = g.run("cat /var/root/pdphone-test")
         rec("file_persists", rc == 0 and token in t, f"exit {rc}")
-        g.send("shutdown -h now")
-        rec("shutdown2", g.stop(90), "")
+        rec("shutdown2", *g.halt())
     except Exception as e:
         nxt = next((n for n in names if n not in res), "unexpected")
         rec(nxt, False, f"{type(e).__name__}: {e}")
