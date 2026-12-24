@@ -126,7 +126,7 @@ final class PhoneController: UIViewController {
         sink.onText = { Desk.shared.desktop.text($0) }
     }
     override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
+        super.viewDidAppear(animated); takeKeyboard()
         // Erst jetzt gehoert die Ansicht zu einer Szene. Frueher angemeldet bleibt ein schon angesteckter Monitor unbemerkt
         if !isMonitorRegistered { isMonitorRegistered = true; registerMonitor() }
     }
@@ -153,7 +153,6 @@ final class PhoneController: UIViewController {
     }
 
     override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); if !Desk.shared.hasMonitor { Desk.shared.layoutHost() } }
-    override func viewDidAppear(_ a: Bool) { super.viewDidAppear(a); takeKeyboard() }
 
     func modeChanged() {
         guard isViewLoaded else { return }

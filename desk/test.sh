@@ -38,7 +38,7 @@ selftest() { # name
 stand() { grep -a "DESKTEST LAGE" "$OUT/selbsttest-monitor.log" | tail -1 | tr -d '\r'; }
 selftest iphone; shot iphone internal
 xcrun simctl terminate "$UDID" $ID; sleep 2
-screen power on; screen geometry 1920x1080; sleep 6
+screen power on; screen geometry 1920x1080; sleep 4
 selftest monitor; shot monitor external; shot monitor-iphone internal
 [[ "$(stand)" == *Monitor* ]] && echo "PASS Monitor zeigt den Desktop" || { echo "FAIL Monitor: $(stand)"; RC=1; }
 WINDOWS=$(stand | sed 's/.*Fenster \([0-9]*\).*/\1/')

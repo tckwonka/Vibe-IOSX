@@ -1,5 +1,11 @@
 // VibeDesk, Apache-2.0. Laeuft in der Welt der Seite: Vollbild fuellt das Fenster auf dem Monitor statt das iPhone.
 (() => {
+  // Ohne diese Angabe rechnet iOS mit 980 Punkten Breite und zieht die Seite auf einem grossen Monitor unnoetig gross
+  if (window === top) addEventListener('DOMContentLoaded', () => {
+    if (!document.head || document.querySelector('meta[name=viewport]')) return;
+    const m = document.createElement('meta');
+    m.name = 'viewport'; m.content = 'width=device-width, initial-scale=1'; document.head.append(m);
+  }, { once: true });
   let full = null, saved = null;
   const notify = (on) => { try { webkit.messageHandlers.vdFull.postMessage(on); } catch (_) {} };
   const changed = (el) => {
