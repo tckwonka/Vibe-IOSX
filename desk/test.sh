@@ -10,6 +10,7 @@ echo "SDK $SDK $FLAGS"
 errors() { grep -E 'error:|FAILED' "$1" | sort -u | head -60; }
 xcodebuild -project VibeDesk.xcodeproj -scheme VibeDesk -configuration Release -destination generic/platform=iOS -derivedDataPath "$DD" SWIFT_ACTIVE_COMPILATION_CONDITIONS="$FLAGS" ARCHS=arm64 build > "$OUT/ipa-build.log" 2>&1 \
   || { errors "$OUT/ipa-build.log"; exit 1; }
+grep -hE 'warning:.*(nearly matches|deprecated)' "$OUT/ipa-build.log" | sort -u | head -20
 rm -rf "$OUT/Payload"; mkdir "$OUT/Payload"; cp -R "$DD/Build/Products/Release-iphoneos/VibeDesk.app" "$OUT/Payload/"
 (cd "$OUT" && zip -qry VibeDesk.ipa Payload && rm -rf Payload)
 python3 check_ipa.py "$OUT/VibeDesk.ipa" --out "$OUT/build.json" || exit 1
@@ -17,7 +18,7 @@ UDID=$(xcrun simctl list devices available -j | python3 -c '
 import json, re, sys
 d = json.load(sys.stdin)["devices"]
 r = max((r for r in d if re.search(r"\.iOS-\d", r) and any(x["name"].startswith("iPhone") for x in d[r])), key=lambda r: [int(x) for x in re.findall(r"\d+", r.split("iOS-")[1])])
-p = sorted((x for x in d[r] if x["name"].startswith("iPhone")), key=lambda x: "Pro" not in x["name"])[0]
+p = sorted((x for x in d[r] if x["name"].startswith("iPhone")), key=lambda x: (x["name"] != "iPhone 18 Pro", "Pro" not in x["name"]))[0]
 print(p["udid"]); print(r, p["name"], file=sys.stderr)')
 xcodebuild -project VibeDesk.xcodeproj -scheme VibeDesk -configuration Debug -destination "id=$UDID" -derivedDataPath "$DD" SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG $FLAGS" ARCHS=arm64 build-for-testing > "$OUT/sim-build.log" 2>&1 \
   || { errors "$OUT/sim-build.log"; exit 1; }
@@ -50,7 +51,7 @@ done
 xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; sleep 5; shot wechsel-monitor external; shot wechsel-iphone internal
 xcrun simctl launch "$UDID" $ID >/dev/null; sleep 5; shot zurueck-monitor external
 [[ "$(stand)" == *Monitor*"Fenster $WINDOWS "* ]] && echo "PASS Zurueck in der App: $(stand)" || { echo "FAIL Zurueck in der App: $(stand)"; RC=1; }
-screen power off; xcrun simctl terminate "$UDID" $ID
+screen power off; xcrun simctl uninstall "$UDID" $ID # frischer Zustand fuer den Beruehrungstest
 xcodebuild -project VibeDesk.xcodeproj -scheme VibeDesk -configuration Debug -destination "id=$UDID" -derivedDataPath "$DD" SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG $FLAGS" ARCHS=arm64 test-without-building -resultBundlePath "$OUT/ui.xcresult" > "$OUT/ui.log" 2>&1 \
   && echo "PASS Beruehrung und Bildschirmtastatur" || { echo "FAIL Beruehrung und Bildschirmtastatur"; grep -E "error:" "$OUT/ui.log" | head; RC=1; }
 xcrun xcresulttool export attachments --path "$OUT/ui.xcresult" --output-path "$OUT/ui-bilder" >/dev/null 2>&1; rm -rf "$OUT/ui.xcresult"

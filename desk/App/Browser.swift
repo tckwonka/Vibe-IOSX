@@ -3,7 +3,10 @@ import UIKit
 import WebKit
 
 final class BrowserContent: DeskContent {
-    final class Tab { let surface: WebSurface; var observers: [NSKeyValueObservation] = []; var pending: URL?; init(_ s: WebSurface) { surface = s } }
+    final class Tab { let surface: WebSurface; var observers: [NSKeyValueObservation] = []; var pending: URL?; init(_ s: WebSurface) { surface = s }
+        /// Zuletzt wirklich gezeigte Seite. Ein angefangener Download zaehlt nicht.
+        var address: URL? { pending ?? surface.webView.backForwardList.currentItem?.url ?? surface.webView.url }
+    }
     private(set) var tabs: [Tab] = []
     private var current = 0
     private let tabBar = UIView(), tools = UIView(), address = DeskText(singleLine: true, font: Theme.font(13), hint: "Suchen oder Adresse eingeben"), progress = UIView(), start = StartPage()
@@ -42,8 +45,8 @@ final class BrowserContent: DeskContent {
     var surface: WebSurface? { tabs[safe: current]?.surface }
     private var web: WKWebView? { surface?.webView }
     override var payload: [String: String] {
-        let urls = tabs.compactMap { $0.pending ?? $0.surface.webView.url }.filter { $0.scheme?.hasPrefix("http") == true }
-        let mine = tabs[safe: current].flatMap { $0.pending ?? $0.surface.webView.url }
+        let urls = tabs.compactMap(\.address).filter { $0.scheme?.hasPrefix("http") == true }
+        let mine = tabs[safe: current]?.address
         return (isApp ? ["app": appName, "home": appURL] : [:]).merging(["urls": urls.map(\.absoluteString).joined(separator: "\n"), "tab": String(urls.firstIndex { $0 == mine } ?? 0)]) { $1 }
     }
 
@@ -279,19 +282,24 @@ extension BrowserContent: WKNavigationDelegate, WKUIDelegate {
 
 final class Downloads: NSObject, WKDownloadDelegate {
     static let shared = Downloads()
+    /// Letzter Schritt, fuer den Selbsttest
+    private(set) var state = "nie begonnen"
     private var running: [ObjectIdentifier: (WKDownload, URL)] = [:]
     func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename n: String, completionHandler: @escaping (URL?) -> Void) {
         let u = FileStore.free(n, in: FileStore.downloads)
         running[ObjectIdentifier(d)] = (d, u)
         Desk.shared.desktop.say("„\(u.lastPathComponent)“ wird geladen …")
+        state = "laedt nach \(u.lastPathComponent)"
         completionHandler(u)
     }
     func downloadDidFinish(_ d: WKDownload) {
+        state = "fertig"
         guard let (_, u) = running.removeValue(forKey: ObjectIdentifier(d)) else { return }
         FileStore.changed()
         Desk.shared.desktop.say("„\(u.lastPathComponent)“ ist geladen.", action: ("Öffnen", { FilesContent.open(u, in: Desk.shared.desktop) }))
     }
     func download(_ d: WKDownload, didFailWithError e: Error, resumeData: Data?) {
+        state = "Fehler \((e as NSError).domain) \((e as NSError).code)"
         if let (_, u) = running.removeValue(forKey: ObjectIdentifier(d)) { try? FileManager.default.removeItem(at: u) }
         Desk.shared.desktop.say("Download fehlgeschlagen: \(e.localizedDescription)")
     }

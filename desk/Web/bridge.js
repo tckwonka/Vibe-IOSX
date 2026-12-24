@@ -352,7 +352,13 @@
     const f = frameAt(target, p.x, p.y);
     if (f && !p.own) return { frame: f };
     const ev = new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, view: window, clientX: p.x, clientY: p.y, deltaX: p.dx, deltaY: p.dy, deltaMode: 0, ...mods(p.m) });
-    if (!target.dispatchEvent(ev)) return { done: true };
+    // WebKit scrollt nach einem nachgestellten Radereignis teils selbst. Das unterbinden wir, sonst zaehlt es doppelt.
+    let prevented = false, reached = false;
+    const last = (e) => { reached = true; prevented = e.defaultPrevented; e.preventDefault(); };
+    addEventListener('wheel', last, { passive: false });
+    const ok = target.dispatchEvent(ev);
+    removeEventListener('wheel', last);
+    if (reached ? prevented : !ok) return { done: true };
     return { done: scrollFrom(target, p.dx, p.dy) };
   }
 

@@ -124,8 +124,13 @@ final class PhoneController: UIViewController {
         view.keyboardLayoutGuide.usesBottomSafeArea = true
         sink.onKey = { Desk.shared.desktop.key($0) }
         sink.onText = { Desk.shared.desktop.text($0) }
-        registerMonitor()
     }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // Erst jetzt gehoert die Ansicht zu einer Szene. Frueher angemeldet bleibt ein schon angesteckter Monitor unbemerkt
+        if !isMonitorRegistered { isMonitorRegistered = true; registerMonitor() }
+    }
+    private var isMonitorRegistered = false
 
     /// Ab iOS 27 bekommt eine App den Monitor nur, wenn sie ihn hier anmeldet. Aeltere Systeme nehmen den Eintrag in der Info.plist.
     private func registerMonitor() {

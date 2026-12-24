@@ -66,6 +66,12 @@ const web = path.join(__dirname, '..', 'Web');
   await t('Datei hochladen', async () => { const s = await click(30, 370); assert(s.file.multiple); assert.equal((await call('files', [{ name: 'a.txt', type: 'text/plain', data: Buffer.from('hä').toString('base64') }])).count, 1); assert.equal(await page.evaluate(() => fi.files[0].text()), 'hä'); });
   await t('Datumsfeld verweist aufs iPhone', async () => { assert.equal((await click(30, 410)).phone, 'date'); });
   await t('Hover', async () => { await call('pointer', { t: 'move', x: 310, y: 60, m: 0 }); await page.waitForTimeout(50); assert.equal(await page.evaluate(() => getComputedStyle(sub).display), 'block'); await call('pointer', { t: 'move', x: 408, y: 60, m: 0 }); assert.equal(await page.evaluate(() => getComputedStyle(sub).display), 'none'); assert.equal(await page.evaluate(() => getComputedStyle(hm).color), 'rgb(1, 2, 3)'); });
+  await t('Mausrad: Seite darf das Scrollen selbst uebernehmen', async () => {
+    for (const stop of [false, true]) {
+      await page.evaluate((s) => sc.addEventListener('wheel', (e) => { e.preventDefault(); if (s) e.stopPropagation(); }, { once: true, passive: false }), stop);
+      assert((await call('wheel', { x: 350, y: 150, dx: 0, dy: 100, m: 0 })).done); assert.equal(await page.evaluate(() => sc.scrollTop), 0);
+    }
+  });
   await t('Scrollen innen, dann Seite', async () => { await call('wheel', { x: 350, y: 150, dx: 0, dy: 100, m: 0 }); assert.equal(await page.evaluate(() => sc.scrollTop), 100); await call('wheel', { x: 700, y: 300, dx: 0, dy: 200, m: 0 }); assert.equal(await page.evaluate(() => scrollY), 200); });
   await t('Fremder Rahmen', async () => {
     const s = await call('pointer', { t: 'down', x: 340, y: 260, b: 0, n: 1, m: 0 }); assert(s.frame, JSON.stringify(s)); assert.deepEqual([s.frame.ox, s.frame.oy], [305, 225]);

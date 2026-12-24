@@ -13,10 +13,10 @@ import WebKit
     nonisolated static func run() { Task { @MainActor in await all() } }
     private static func log(_ s: String) { print("DESKTEST " + s); fflush(stdout) }
     private static func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
-    private static func until(_ what: String, _ limit: Double = 8, _ f: () async -> Bool) async throws {
+    private static func until(_ what: String, _ limit: Double = 8, _ info: () -> String = { "" }, _ f: () async -> Bool) async throws {
         let end = CACurrentMediaTime() + limit
         while CACurrentMediaTime() < end { if await f() { return }; await wait(0.05) }
-        throw Miss(s: "Zeit abgelaufen: " + what)
+        throw Miss(s: "Zeit abgelaufen: " + what + " " + info())
     }
     private static func same<T: Equatable>(_ a: T, _ b: T, _ what: String = "") throws { if a != b { throw Miss(s: "\(what) erwartet \(b), bekommen \(a)") } }
     private static func check(_ name: String, _ f: () async throws -> Void) async {
@@ -72,7 +72,7 @@ import WebKit
 
     private static func all() async {
         await wait(2)
-        log("INFO Bildschirm \(Desk.shared.hasMonitor ? "Monitor" : "iPhone"), Desktop \(Int(d.bounds.width))x\(Int(d.bounds.height)), iOS \(UIDevice.current.systemVersion)")
+        log("INFO Bildschirm \(Desk.shared.hasMonitor ? "Monitor" : "iPhone"), Desktop \(Int(d.bounds.width))x\(Int(d.bounds.height)), iOS \(UIDevice.current.systemVersion), Szenen \(UIApplication.shared.connectedScenes.count)")
         for u in (try? FileManager.default.contentsOfDirectory(at: FileStore.documents, includingPropertiesForKeys: nil)) ?? [] where u.lastPathComponent != "Downloads" { try? FileManager.default.removeItem(at: u) }
 
         await check("Editor: tippen, Umlaute, rückgängig") {
@@ -95,7 +95,7 @@ import WebKit
             let f = d.stack.frame(of: w.id, in: d.area), grip = CGPoint(x: f.midX, y: f.minY + 14)
             await drag(grip, CGPoint(x: grip.x + 30, y: grip.y + 20))
             let g = d.stack.frame(of: w.id, in: d.area); try same(g.minX - f.minX, 30, "x"); try same(g.minY - f.minY, 20, "y")
-            await drag(CGPoint(x: g.maxX, y: g.midY), CGPoint(x: g.maxX - 40, y: g.midY)); try same(d.stack.frame(of: w.id, in: d.area).width, g.width - 40, "Breite")
+            await drag(CGPoint(x: g.minX, y: g.midY), CGPoint(x: g.minX + 40, y: g.midY)); try same(d.stack.frame(of: w.id, in: d.area).width, g.width - 40, "Breite")
             await drag(CGPoint(x: g.midX - 20, y: g.minY + 14), CGPoint(x: 0, y: d.bounds.midY)); try same(d.stack[w.id]?.tile, .left, "Kachel")
             key("ArrowDown", [.control, .option]); try same(d.stack[w.id]?.tile, nil)
         }
@@ -175,7 +175,7 @@ import WebKit
         }
         await check("Web: Download landet in Downloads") {
             let u = FileStore.downloads.appendingPathComponent("probe.txt"); try? FileManager.default.removeItem(at: u)
-            _ = await js("location.assign('\(base)download')"); try await until("Datei", 10) { (try? String(contentsOf: u, encoding: .utf8)) == "Probe\n" }
+            _ = await js("location.assign('\(base)download')"); try await until("Datei", 10, { Downloads.shared.state + ", Seite " + (web.url?.path ?? "-") }) { (try? String(contentsOf: u, encoding: .utf8)) == "Probe\n" }
         }
         await check("Dateien: Ordner, umbenennen, kopieren, Papierkorb, zurücklegen") {
             let doc = FileStore.documents, fm = FileManager.default
@@ -224,7 +224,7 @@ import WebKit
         await check("Sitzung: sichern und wiederherstellen") {
             let n = d.stack.windows.count, data = d.save(); d.closeAll(); try same(d.stack.windows.count, 0)
             d.restore(data); try same(d.stack.windows.count, n)
-            try await until("Browser lädt wieder", 20) { !web.isLoading && web.url != nil }
+            try await until("Browser lädt wieder", 20, { "\(d.stack.windows.map(\.app)) \(web.url?.path ?? "ohne Adresse") lädt \(web.isLoading)" }) { !web.isLoading && web.url != nil }
         }
         await speed()
         log("FERTIG")
