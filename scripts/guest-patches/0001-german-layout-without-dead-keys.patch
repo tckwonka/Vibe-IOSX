@@ -1,0 +1,13 @@
+diff --git a/src/ThirdParty/neuswc/libswc/seat-darwin.c b/src/ThirdParty/neuswc/libswc/seat-darwin.c
+index 0d3f124a..d6891974 100644
+--- a/src/ThirdParty/neuswc/libswc/seat-darwin.c
++++ b/src/ThirdParty/neuswc/libswc/seat-darwin.c
+@@ -278,7 +278,7 @@ static const struct {
+ 	const char *source_id, *layout, *variant;
+ } layouts[] = {
+ 	{"com.apple.keylayout.US", "us", "basic"},
+-	{"com.apple.keylayout.German", "de", "mac"},
++	{"com.apple.keylayout.German", "de", "mac_nodeadkeys"}, // clients do not compose dead keys
+ 	{"com.apple.keylayout.French", "fr", "mac"},
+ };
+ 

@@ -20,7 +20,7 @@ def sha256(p):
     return h.hexdigest()
 
 
-def config(name, notes, cpus, memory):
+def config(name, notes, cpus, memory, display):
     return {
         "Backend": "QEMU", "ConfigurationVersion": 4,
         "Information": {"Name": "PureDarwin", "IconCustom": False, "Notes": notes,
@@ -34,7 +34,7 @@ def config(name, notes, cpus, memory):
                  "AdditionalArguments": []},
         "Input": {"UsbBusSupport": "3.0", "UsbSharing": False, "MaximumUsbShare": 0},
         "Sharing": {"DirectoryShareMode": "None", "DirectoryShareReadOnly": True, "ClipboardSharing": False},
-        "Display": [{"Hardware": "virtio-gpu-pci", "DynamicResolution": False, "UpscalingFilter": "Linear",
+        "Display": [{"Hardware": display, "DynamicResolution": False, "UpscalingFilter": "Linear",
                      "DownscalingFilter": "Linear", "NativeResolution": False}],
         "Drive": [{"ImageName": SESSION, "ImageType": "Disk", "Interface": "VirtIO", "InterfaceVersion": 1,
                    "Identifier": "PDSESSION", "ReadOnly": False}],
@@ -52,6 +52,8 @@ def main():
     p.add_argument("--id", required=True); p.add_argument("--name", required=True)
     p.add_argument("--version", required=True); p.add_argument("--out", required=True)
     p.add_argument("--cpus", type=int, default=4); p.add_argument("--memory", type=int, default=2048)
+    # virtio-gpu-pci: Desktop mit 1280x800, zeigt aber keine Bootkonsole. ramfb: Textkonsole der Firmware und des Kernels
+    p.add_argument("--display", default="virtio-gpu-pci", choices=["virtio-gpu-pci", "ramfb"])
     p.add_argument("--qemu-img", default="qemu-img")
     a = p.parse_args()
     a.qemu_img = str(Path(shutil.which(a.qemu_img) or a.qemu_img).resolve())
@@ -68,7 +70,7 @@ def main():
     session = RES / f"session-{a.id}.qcow2"
     subprocess.run([a.qemu_img, "create", "-q", "-u", "-f", "qcow2", "-F", "qcow2", "-b", BASE,
                     str(session), str(size)], check=True)
-    (RES / f"config-{a.id}.plist").write_bytes(plistlib.dumps(config(a.id, f"{a.name} {a.version}", a.cpus, a.memory)))
+    (RES / f"config-{a.id}.plist").write_bytes(plistlib.dumps(config(a.id, f"{a.name} {a.version}", a.cpus, a.memory, a.display)))
     listing = RES / "guest-profiles.json"
     profiles = [x for x in (json.loads(listing.read_text("utf-8")) if listing.exists() else []) if x["id"] != a.id]
     profiles.append({"id": a.id, "name": a.name, "version": a.version, "fileName": base.name,

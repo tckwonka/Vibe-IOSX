@@ -15,6 +15,7 @@ struct PureDarwinHomeView: View {
     @State private var message: String?
     @State private var isInstalled = false
     @State private var source: URL?
+    @AppStorage("PDKeyboard") private var keyboard = "de"
 
     private var installer: PureDarwinInstaller {
         PureDarwinInstaller(documents: UTMData.defaultStorageUrl, resources: Bundle.main.resourceURL!)
@@ -77,11 +78,22 @@ struct PureDarwinHomeView: View {
                     #endif
                 }.accessibilityIdentifier("pd.engine")
                 Section {
+                    Picker("Tastatur im Gast", selection: $keyboard) {
+                        Text("Deutsch").tag("de")
+                        Text("US-Englisch").tag("us")
+                    }.accessibilityIdentifier("pd.keyboard")
+                } footer: {
+                    Text("Muss zur Einstellung im PureDarwin-Desktop passen. Das @ liegt auf der rechten Wahltaste + L.")
+                }
+                Section {
                     if isInstalled {
                         Button("Auf Auslieferungszustand zurücksetzen", role: .destructive) { isResetShown = true }
                             .accessibilityIdentifier("pd.reset")
                     }
-                    Button("Erweiterte Einstellungen") { isAdvancedShown = true }.accessibilityIdentifier("pd.advanced")
+                    Button("Erweiterte Einstellungen") {
+                        UserDefaults.standard.set(false, forKey: "PDGermanGuest")
+                        isAdvancedShown = true
+                    }.accessibilityIdentifier("pd.advanced")
                 }
             }
             .navigationBarHidden(true)
@@ -123,6 +135,7 @@ struct PureDarwinHomeView: View {
 
     private func start() {
         guard let guest = guest else { return }
+        UserDefaults.standard.set(keyboard == "de", forKey: "PDGermanGuest")
         data.run(vm: guest)
     }
 

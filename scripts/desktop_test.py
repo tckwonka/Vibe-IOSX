@@ -4,7 +4,7 @@
 Alles laeuft ueber Bildschirm, Tastatur und Maus; die serielle Konsole dient nur zum Nachpruefen.
 desktop_test.py --image X.img|X.qcow2 --out ordner [--smp 4 --memory 2048 --display virtio-gpu-pci]
 """
-import argparse, json, shutil, struct, subprocess, sys, time, zlib
+import argparse, json, re, shutil, struct, subprocess, sys, time, zlib
 from pathlib import Path
 import guest_test as gt
 from desktop_shell import key, text, move, button
@@ -70,7 +70,7 @@ def main():
     subprocess.run([a.qemu_img, "create", "-q", "-f", "qcow2", "-F", "qcow2" if a.image.endswith("qcow2") else "raw",
                     "-b", str(Path(a.image).resolve()), str(disk)], check=True)
     shutil.copyfile(a.vars, vfd)
-    results, g, word = [], None, f"Notiz {int(time.time()) % 100000}" + (" äöüß ÄÖÜ @" if a.german else "")
+    results, g, word = [], None, f"Notiz {int(time.time()) % 100000}" + (" äöüß ÄÖÜ xyz @€ [{|}] \\~^`<>#'" if a.german else "")
 
     def report(name, ok, detail=""):
         results.append({"name": name, "status": "PASS" if ok else "FAIL", "detail": str(detail)})
@@ -98,7 +98,10 @@ def main():
                 typed("echo weiter >> notiz.txt")
             typed("cat notiz.txt; sync"); g.screenshot(out / f"{2 - first}-datei.png")
             if first:
-                seen, _ = g.run("cat /Users/user/notiz.txt", 60); report("editor_datei", word in seen, seen.strip()[-60:])
+                # hex, weil die serielle Konsole nur 7 Bit durchlaesst
+                seen, _ = g.run("(unsetopt multibyte; s=$(</Users/user/notiz.txt); for ((i=1;i<=$#s;i++)) printf %02x \"'$s[i]\"; echo)", 60)
+                seen = bytes.fromhex((re.findall(r"(?m)^\s*((?:[0-9a-f]{2}){8,})\s*$", seen) or [""])[-1]); want = word.encode()
+                report("editor_datei", seen == want, seen.decode("utf-8", "replace").strip())
                 mem, _ = g.run("ps ax -o rss | awk '{s+=$1} END {print int(s/1024)}'; vm_stat | grep free", 60); print("INFO  speicher:", mem.strip()[-80:].replace("\n", " "))
             # Ausschalten ueber das Systemmenue
             w, h, *_ = pixels(out / f"{2 - first}-desktop.png")

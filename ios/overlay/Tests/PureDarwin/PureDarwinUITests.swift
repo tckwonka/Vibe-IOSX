@@ -11,7 +11,7 @@ final class PureDarwinUITests: XCTestCase {
     }
 
     private func launch(reset: Bool) {
-        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-UTMTestMode", "YES"] + (reset ? ["-UTMTestReset", "YES"] : [])
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-UTMTestMode", "YES", "-PDKeyboard", "us"] + (reset ? ["-UTMTestReset", "YES"] : [])
         app.launch()
     }
 
@@ -55,10 +55,37 @@ final class PureDarwinUITests: XCTestCase {
         let start = element("pd.start", timeout: 180)
         snapshot("installed")
         start.tap()
-        for i in 1...12 {
+        var shown = 0
+        for i in 1...18 {
             sleep(10)
             snapshot(String(format: "boot-%03d", i * 10))
             XCTAssertEqual(app.state, .runningForeground)
+            shown = guestPixels()
+            if shown > 20_000 && i >= 9 { break }
         }
+        XCTAssertGreaterThan(shown, 20_000, "Der Gast zeigt kein Bild")
+        // Bildschirmtastatur der App: der Befehl und seine Ausgabe muessen auf dem Bild des Gasts erscheinen
+        let keyboard = app.buttons.matching(NSPredicate(format: "label IN %@", ["Keyboard", "Tastatur"])).firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "Tastaturknopf fehlt")
+        keyboard.tap()
+        sleep(3)
+        snapshot("tastatur")
+        let before = guestPixels()
+        app.typeText("ls -la /System/Library /usr\n")
+        sleep(8)
+        snapshot("getippt")
+        XCTAssertNotEqual(guestPixels(), before, "Eingabe veraendert das Bild nicht")
+    }
+
+    /// Helle Bildpunkte im mittleren Teil des Bildschirms (ohne Werkzeugleiste und Tastatur).
+    private func guestPixels() -> Int {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return 0 }
+        let area = CGRect(x: 0, y: image.height / 8, width: image.width, height: image.height / 2)
+        guard let part = image.cropping(to: area) else { return 0 }
+        var bytes = [UInt8](repeating: 0, count: part.width * part.height)
+        let context = CGContext(data: &bytes, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width,
+                                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+        context?.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+        return bytes.reduce(0) { $0 + ($1 > 128 ? 1 : 0) }
     }
 }

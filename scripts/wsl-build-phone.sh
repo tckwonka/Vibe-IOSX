@@ -2,6 +2,9 @@
 # Baut das Desktop-Image fuer das iPhone. Aufruf: wsl-build-phone.sh <zielordner>
 set -euo pipefail
 OUT=$1; HERE=$(cd "$(dirname "$0")" && pwd); cd /root/PureDarwin
+for p in "$HERE"/guest-patches/*.patch; do
+  git apply --reverse --check "$p" 2>/dev/null || { echo "Patch $(basename "$p")"; git apply "$p"; }
+done
 echo "import $HERE/phone-image.nix { flake = \"git+file:///root/PureDarwin?submodules=1\"; }" > /tmp/phone.nix
 nix build --impure -f /tmp/phone.nix -o /root/result-phone --max-jobs 6 --cores 4
 IMG=$(find -L /root/result-phone -name '*.img' | head -1); mkdir -p "$OUT"

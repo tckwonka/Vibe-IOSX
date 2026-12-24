@@ -85,3 +85,25 @@ index fc4e22b..c8bdbe3 100644
              .ignoresSafeArea()
              #if !os(visionOS)
              if isInteractive && state.isRunning {
+diff --git a/Platform/Shared/VMKeyboardMap.m b/Platform/Shared/VMKeyboardMap.m
+--- a/Platform/Shared/VMKeyboardMap.m
++++ b/Platform/Shared/VMKeyboardMap.m
+@@ -37,6 +37,7 @@
+  */
+ 
+ #import "VMKeyboardMap.h"
++#import "PDGermanKeys.h"
+ #import "ctype.h"
+ 
+ typedef struct {
+@@ -322,7 +323,9 @@
+     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+         [text enumerateSubstringsInRange:NSMakeRange(0, text.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString * _Nullable substring, NSRange substringRange, NSRange enclosingRange, BOOL * _Nonnull stop) {
+             const char *seq = [substring UTF8String];
+-            [self mapUTF8Sequence:seq toKeyUp:keyUp keyDown:keyDown];
++            if (!PDTypeGerman(substring, keyUp, keyDown)) {
++                [self mapUTF8Sequence:seq toKeyUp:keyUp keyDown:keyDown];
++            }
+             // we need to pause a bit or the keypress will be too fast!
+             [NSThread sleepForTimeInterval:0.001f];
+         }];

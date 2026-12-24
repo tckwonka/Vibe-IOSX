@@ -160,7 +160,7 @@ final class PureDarwinTests: XCTestCase {
             let machine = Set(QEMUArgumentList.options(try XCTUnwrap(list.values(of: "-machine").first)))
             XCTAssertTrue(machine.isSuperset(of: ["virt", "gic-version=3", "virtualization=off"]), "\(machine)")
             XCTAssertEqual(list.values(of: "-cpu"), ["neoverse-n2"])
-            XCTAssertEqual(list.devices(ofType: "ramfb").count, 1)
+            XCTAssertEqual(list.devices(ofType: "ramfb").count + list.devices(ofType: "virtio-gpu-pci").count, 1)
             XCTAssertEqual(list.devices(ofType: "virtio-blk-pci").count, 1)
             XCTAssertEqual(list.devices(ofType: "usb-kbd,bus=usb-bus.0").count + list.devices(ofType: "usb-kbd").count, 1)
             XCTAssertTrue(list.values(of: "-drive").contains { $0.contains(PureDarwinInstaller.sessionName) })
@@ -180,5 +180,25 @@ final class PureDarwinTests: XCTestCase {
         let layout = try XCTUnwrap(ExternalDisplayDeck.layout(for: size, isExternalShowingGuest: true))
         XCTAssertEqual(layout.frame.maxY, size.height)
         XCTAssertGreaterThan(layout.frame.height, size.height / 2)
+    }
+
+    private func typed(_ text: String) -> [Int] {
+        var events: [Int] = []
+        let done = expectation(description: "getippt")
+        VMKeyboardMap().mapText(text, toKeyUp: { events.append(-$0) }, keyDown: { events.append($0) }) { done.fulfill() }
+        wait(for: [done], timeout: 5)
+        return events
+    }
+
+    func testScreenKeyboardTypesGermanForTheGuest() {
+        UserDefaults.standard.set(true, forKey: "PDGermanGuest")
+        defer { UserDefaults.standard.removeObject(forKey: "PDGermanGuest") }
+        XCTAssertEqual(typed("z"), [0x15, -0x15])
+        XCTAssertEqual(typed("Ä"), [0x2A, 0x28, -0x28, -0x2A])
+        XCTAssertEqual(typed("@"), [0xE038, 0x26, -0x26, -0xE038])
+        XCTAssertEqual(typed("\\"), [0x2A, 0xE038, 0x08, -0x08, -0xE038, -0x2A])
+        XCTAssertEqual(typed("~"), [0xE038, 0x31, -0x31, -0xE038])
+        UserDefaults.standard.set(false, forKey: "PDGermanGuest")
+        XCTAssertEqual(typed("z"), [0x2C, -0x2C])
     }
 }

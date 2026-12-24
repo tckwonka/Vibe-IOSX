@@ -25,7 +25,7 @@ jobs:
           echo "2004c5a2c70ed3487934f074a4a5595b45a491f86c86ab92e66df589a125adcc  $RUNNER_TEMP/$N.zst" | shasum -a 256 -c -
           zstd -q -d --rm "$RUNNER_TEMP/$N.zst"
           # Das Profil wird passend zu diesem qemu-img neu erzeugt, weil die Kompression je Version abweichen kann.
-          python3 scripts/make_guest.py --image "$RUNNER_TEMP/$N" --sha256 52c6f6b67cedbbdb855f596346e07787d203220f37aa6c99675d04825d8e41b2 --id puredarwin-minimal-2026.12.1 --name "PureDarwin Konsole" --version 2026.12.1 --out "$RUNNER_TEMP/guest"
+          python3 scripts/make_guest.py --image "$RUNNER_TEMP/$N" --sha256 52c6f6b67cedbbdb855f596346e07787d203220f37aa6c99675d04825d8e41b2 --id puredarwin-minimal-2026.12.1 --display ramfb --name "PureDarwin Konsole" --version 2026.12.1 --out "$RUNNER_TEMP/guest"
       - name: Bauen und testen
         env: {GH_TOKEN: "${{ github.token }}", DIAG: "${{ inputs.diag }}"}
         run: ./scripts/test-ios.sh "$RUNNER_TEMP/utm" "$RUNNER_TEMP/out" $(ls "$RUNNER_TEMP"/guest/*.qcow2 2>/dev/null)

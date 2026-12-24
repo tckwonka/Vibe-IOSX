@@ -4,7 +4,7 @@
 desktop_shell.py <image> <ausgabeordner> [guest_test-Optionen]; danach Zeilen an <ausgabeordner>/cmd anhaengen:
   shot name | type text | key ret | key ctrl-c | move x y (0..1) | click [right] | drag x1 y1 x2 y2 | wheel up|down | sh befehl | halt | quit
 """
-import argparse, shutil, subprocess, sys, time
+import re, argparse, shutil, subprocess, sys, time
 from pathlib import Path
 import guest_test as gt
 
@@ -20,21 +20,33 @@ def key(g, *codes):
         time.sleep(0.04)
 
 
-# Deutsche Belegung: Zeichen -> (Zusatztaste, Taste); @ und | wie auf einer Apple-Tastatur mit Option
-GERMAN = {"y": ("", "z"), "z": ("", "y"), "ß": ("", "minus"), "ü": ("", "bracket_left"), "ö": ("", "semicolon"), "ä": ("", "apostrophe"),
-          "+": ("", "bracket_right"), "#": ("", "backslash"), "-": ("", "slash"), "<": ("", "less"), ">": ("shift", "less"),
-          "!": ("shift", "1"), '"': ("shift", "2"), "$": ("shift", "4"), "%": ("shift", "5"), "&": ("shift", "6"), "/": ("shift", "7"),
-          "(": ("shift", "8"), ")": ("shift", "9"), "=": ("shift", "0"), "?": ("shift", "minus"), "*": ("shift", "bracket_right"),
-          "'": ("shift", "backslash"), ";": ("shift", "comma"), ":": ("shift", "dot"), "_": ("shift", "slash"),
-          "@": ("alt_r", "l"), "|": ("alt_r", "7")}
+def german_table():
+    """Die Tabelle der iPhone-App: Zeichen -> (Umschalt, Option, PS/2-Code)."""
+    src = (Path(__file__).resolve().parent.parent / "ios/overlay/Platform/Shared/PDGermanKeys.h").read_text("utf-8")
+    table = {}
+    for c, mod, code in re.findall(r'\{"((?:\\.|[^"\\])+)", PD(\w+), (0x[0-9A-F]+)\}', src):
+        c = {"\\t": "\t", "\\n": "\n", '\\"': '"', "\\\\": "\\"}.get(c, c)
+        table[c] = ("Shift" in mod, "Option" in mod, int(code, 16))
+    return table
+
+
+GERMAN = german_table()
+
+
+def codes(g, *seq):
+    """Drueckt Tasten ueber ihren PS/2-Code, so wie es die App ueber SPICE tut."""
+    for down in (True, False):
+        g.qmp("input-send-event", events=[{"type": "key", "data": {"down": down, "key": {"type": "number", "data": c}}}
+                                          for c in (seq if down else seq[::-1])])
+        time.sleep(0.05)
 
 
 def text(g, s, german=False):
     for c in s:
         mod = []
         if german and c.lower() in GERMAN:
-            m, k = GERMAN[c.lower()]
-            key(g, *([m] if m else ["shift"] if c != c.lower() else []), k)
+            shift, option, code = GERMAN[c.lower()]
+            codes(g, *([0x2A] if shift or c != c.lower() else []), *([0xB8] if option else []), code)
             continue
         if c in SHIFT:
             c, mod = SHIFT[c], ["shift"]
@@ -92,7 +104,7 @@ def main():
     p.add_argument("image"); p.add_argument("out")
     p.add_argument("--session", help="vorhandene Sitzung weiterverwenden")
     p.add_argument("--smp", type=int, default=4); p.add_argument("--memory", type=int, default=2048)
-    p.add_argument("--devices", default="utm"); p.add_argument("--highmem", default="on")
+    p.add_argument("--devices", default="utm"); p.add_argument("--highmem", default="on"); p.add_argument("--display", default="virtio-gpu-pci")
     p.add_argument("--accel", default="tcg,thread=multi"); p.add_argument("--cpu", default="neoverse-n2")
     a = p.parse_args()
     root = Path(__file__).resolve().parent.parent
