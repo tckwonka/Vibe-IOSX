@@ -100,6 +100,7 @@ Kleines RELEASE-Image, `guest_test.py --bench`. „fork_50“ sind 50 Programmst
 - Lauf 51573513118 (Commit e80237f, mit JIT): **FAIL, ohne Aussage über den Monitor.** Aus dem Tippen auf den Tastaturknopf wurde auf dem ausgelasteten Rechner ein langes Drücken, es öffnete sich das Menü der Tastenkürzel. Damit gab es keine gespeicherte Sitzung und keinen Monitor-Teil. Der erste Start der App brauchte dort länger, als XCTest wartet. Der Test schließt das Menü jetzt und tippt erneut, und die App wird vorab einmal gestartet.
 - Neu im selben Lauf: Der Kopplungsbefehl wird in der Startansicht kopiert und über die Einfügetaste in den Gast geschrieben. Das Konsolen-Image hat weder `curl` noch Netz (eigener Test am PC), deshalb zählt dort nur, dass der Befehl unverändert ankommt und ausgeführt wird. Den Rest der Kopplung deckt der Test mit dem Desktop-Image am PC ab.
 - IPAs von Commit e80237f: `se` Lauf 51578404989, `jit` Lauf 51573526841. Prüfsumme und Aufbau geprüft.
+- **vphone mit der `se`-IPA aus Lauf 51578404989: PASS.** Installieren, Startansicht nach 18 s, nach 30 s noch vorn, Gegenprobe mit dem Home-Bildschirm. Gaststart wurde dabei nicht wiederholt. Der Anlauf davor war BLOCKED, weil sich der Sperrbildschirm kurz nach dem Hochfahren nicht öffnen ließ; der Test wartet jetzt darauf.
 - Zwei Anläufe davor endeten nach 15 Minuten ohne Rechner („job was not acquired by Runner“). Linux-Rechner starteten sofort.
 - Der Desktop wurde noch nicht in der App getestet: Es gibt kein offizielles ARM64-Desktop-Image, und eigene VM-Images kommen nicht auf den Runner.
 

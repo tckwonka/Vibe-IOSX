@@ -47,6 +47,17 @@ Schließt sich die App beim Start von selbst, reicht wahrscheinlich der Speicher
 | 30 Minuten Dateimanager, Editor und Terminal | Kein Absturz. Wärme und Reaktionszeit beim Tippen notieren |
 | Flugmodus an, WLAN aus, App ganz schließen und neu starten | App und Desktop starten ohne Netz und ohne PC |
 
+## 6. Dateien und Text austauschen
+
+Kopplung wie in der [README.md](README.md) beschrieben, nur einmal nötig.
+
+| Schritt | Erwartet |
+|---|---|
+| Kopplungsbefehl kopieren, im Terminal einfügen, bestätigen | „Fertig“, danach kennt ein neues Terminal den Befehl `iphone` |
+| Foto in der Dateien-App in den Ordner „Austausch“ der App legen, im Terminal `iphone holen` mit dem Dateinamen | Datei liegt im Gast und lässt sich öffnen |
+| Im Gast `iphone senden` mit einem Dateinamen | Datei liegt in der Dateien-App unter „Austausch“ |
+| Im Gast `iphone text Grüße`, dann in einer anderen iPhone-App einfügen | „Grüße“ erscheint |
+
 ## Rückweg
 
 Die App löschen entfernt Image, Sitzung und Dateien. Danach können SideStore, LocalDevVPN und das Profil weg, und der Entwicklermodus lässt sich wieder ausschalten.
