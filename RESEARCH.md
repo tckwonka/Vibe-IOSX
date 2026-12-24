@@ -128,3 +128,12 @@ Kleines RELEASE-Image, `guest_test.py --bench`. „fork_50“ sind 50 Programmst
 - Umsetzung: `PureDarwinExchange.swift`, nur Foundation und Sockets, lauscht auf `127.0.0.1:48620`, 128-Bit-Geheimnis im Pfad. Der Gast bekommt das Kommando `iphone` über einen einmal eingefügten Befehl, ein neues Image ist nicht nötig.
 - **Eigener Test am PC: PASS.** Derselbe Swift-Code unter Linux (Swift 6.4.4): Geheimnis, Pfad-Tricks, Verweise, Abbruch und zwölf gleichzeitige Übertragungen (`scripts/exchange_test.py`). Mit dem Desktop-Image in QEMU: Koppeln, 3 MB in beide Richtungen bytegleich, Umlaute in Name und Text (`scripts/exchange_guest_test.py`).
 - **Noch nicht getestet:** Startansicht, Einfügen des Befehls über die App und iPhone-Zwischenablage. Die Übertragung in eine grafische Zwischenablage des Desktops fehlt.
+
+## 24.12.2026 · Installation auf iOS 27.2.1 mit kostenloser Apple-ID
+
+- LocalDevVPN ist nicht mehr im App Store, der Autor plant keinen anderen Vertriebsweg ([Issue 42](https://github.com/jkcoxson/LocalDevVPN/issues/42)). Die Suche im deutschen App Store findet die App nicht. Damit lässt sich SideStore auf dem üblichen Weg nicht neu einrichten.
+- iloader installiert laut [README](https://github.com/nab138/iloader) jede IPA direkt über das Kabel, ohne SideStore und VPN.
+- Mit der Bibliothek 0.5.2 scheiterte iloader an UTM, weil die Hilfs-Erweiterung im Ordner `Extensions` beim Umbenennen übergangen wurde ([Issue 1223](https://github.com/nab138/iloader/issues/1223), [1482](https://github.com/nab138/iloader/issues/1482)). Unsere IPA enthält dieselbe Erweiterung. Behoben am 03.12.2026 ([isideload 34](https://github.com/nab138/isideload/pull/34)), iloader 2.4.5 verlangt Version 0.6.3. Es beantragt auch das höhere Speicherlimit.
+- Unsere Einrichtung und das Fortsetzen brauchen die Erweiterung laut Quelltext nicht.
+- **Nur gelesen, nicht getestet:** Eine Installation mit iloader auf einem echten iPhone steht aus. Offene Meldungen vom Dezember nennen Anmeldefehler in iloader.
+- Folge für das Ziel ohne PC: Das wöchentliche Erneuern braucht mit kostenlosem Konto derzeit einen PC oder den ungetesteten WireGuard-Weg.

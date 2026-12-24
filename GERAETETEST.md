@@ -60,4 +60,4 @@ Kopplung wie in der [README.md](README.md) beschrieben, nur einmal nötig.
 
 ## Rückweg
 
-Die App löschen entfernt Image, Sitzung und Dateien. Danach können SideStore, LocalDevVPN und das Profil weg, und der Entwicklermodus lässt sich wieder ausschalten.
+Die App löschen entfernt Image, Sitzung und Dateien. Danach kann das Profil weg, und der Entwicklermodus lässt sich wieder ausschalten.

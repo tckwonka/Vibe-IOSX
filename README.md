@@ -12,11 +12,14 @@ Eine iPhone-App, die PureDarwin (ARM64) lokal in einer virtuellen Maschine start
 
 ## App installieren
 
-1. [iloader](https://github.com/nab138/iloader) auf dem PC öffnen, iPhone anschließen, SideStore installieren. Mit der Apple-ID meldest du dich dort selbst an.
-2. Auf dem iPhone unter „VPN und Geräteverwaltung“ dem Profil vertrauen und unter „Datenschutz und Sicherheit“ den Entwicklermodus einschalten.
-3. LocalDevVPN einschalten, in SideStore die IPA öffnen und installieren. Auf dem Home-Bildschirm heißt sie „UTM SE“ (ohne JIT) oder „UTM“ (mit JIT), die Startansicht darin zeigt „PureDarwin“.
+1. [iloader](https://github.com/nab138/iloader/releases/latest) ab Version 2.4.5 auf dem PC installieren (`iloader-windows-x64.msi`). Ältere Versionen scheitern an UTM-Apps. iPhone per Kabel anschließen, entsperren und dem Computer vertrauen.
+2. In iloader mit der Apple-ID anmelden. Das machst du selbst, das Programm stammt nicht von Apple. Wer das trennen will, nimmt eine zweite kostenlose Apple-ID. Bei „Auth error -29004“ in den Einstellungen einen anderen Anisette-Server wählen, den Anisette-Zustand zurücksetzen und noch einmal anmelden.
+3. „IPA importieren“ wählen und die App-Datei ohne JIT nehmen.
+4. Auf dem iPhone unter „VPN und Geräteverwaltung“ dem Profil vertrauen und unter „Datenschutz und Sicherheit“ den Entwicklermodus einschalten. Auf dem Home-Bildschirm heißt die App „UTM SE“, die Startansicht darin zeigt „PureDarwin“.
 
-Mit kostenloser Apple-ID muss die App alle 7 Tage in SideStore erneuert werden, mit bezahltem Entwicklerkonto alle 365 Tage. Nur zum Erneuern braucht es Netz und LocalDevVPN.
+**Alle 7 Tage erneuern:** Mit kostenloser Apple-ID läuft die App nach 7 Tagen ab, mit bezahltem Entwicklerkonto nach 365 Tagen. Dann iPhone anschließen und Schritt 3 mit derselben Apple-ID wiederholen. Die App vorher **nicht löschen**, sonst sind Image und Sitzung weg. Mit kostenloser Apple-ID gehen höchstens drei solche Apps gleichzeitig.
+
+SideStore könnte das Erneuern ohne PC übernehmen, braucht dafür aber eine VPN-App auf dem iPhone. Die übliche, LocalDevVPN, hat Apple im Dezember 2026 aus dem App Store entfernt. Der Ersatzweg über WireGuard klappt nach fremden Berichten nicht bei allen und ist hier nicht getestet. Die Variante mit JIT braucht StikDebug und damit ebenfalls so eine VPN-App, deshalb zuerst ohne JIT.
 
 ## Erste Sitzung
 
