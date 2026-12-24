@@ -65,6 +65,11 @@ struct PureDarwinHomeView: View {
                         Button { isImporterShown = true } label: { Label("Image auswählen", systemImage: "square.and.arrow.down").font(.headline) }
                             .accessibilityIdentifier("pd.import")
                     }
+                } footer: {
+                    if isInstalled {
+                        Text(isSuspended ? "Alles ist noch so, wie du es verlassen hast."
+                                         : "Der Start dauert mehrere Minuten. Bis der Desktop erscheint, bleibt der Bildschirm schwarz.")
+                    }
                 }
                 Section("Unterstütztes Image") {
                     ForEach(profiles) { profile in

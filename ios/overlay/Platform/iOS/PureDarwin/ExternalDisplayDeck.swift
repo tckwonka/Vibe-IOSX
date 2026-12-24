@@ -8,7 +8,7 @@ import SwiftUI
 /// beiden Ansichten, deshalb laeuft sie beim An- und Abstecken weiter.
 enum ExternalDisplayDeck {
     /// Anteil der Hoehe, den Trackpad oder Tastatur auf dem iPhone einnehmen.
-    static let share: CGFloat = 0.62
+    static let share: CGFloat = 0.8
 
     static func layout(for size: CGSize, isExternalShowingGuest: Bool) -> VMWindowState.InputDeckLayout? {
         guard isExternalShowingGuest, size.width > 0, size.height > 0 else {
@@ -27,7 +27,7 @@ struct ExternalDisplayDeckModifier: ViewModifier {
     @EnvironmentObject private var session: VMSessionState
 
     private var isExternalShowingGuest: Bool {
-        guard isInteractive, let external = session.externalWindowBinding?.wrappedValue.id,
+        guard isInteractive, session.externalWindowBinding != nil, let external = session.externalWindowID,
               case .display = session.windowDeviceMap[external], case .display = state.device else {
             return false
         }
@@ -44,6 +44,12 @@ struct ExternalDisplayDeckModifier: ViewModifier {
                 }
                 .onChange(of: layout) { apply($0) }
         })
+        .overlay(alignment: .top) {
+            // Der Gast steht auf dem Monitor. Ueber dem Trackpad bleibt nur Platz fuer die Werkzeugleiste.
+            if isExternalShowingGuest, let layout = state.inputDeckLayout {
+                Color.black.frame(height: layout.frame.minY).allowsHitTesting(false)
+            }
+        }
     }
 
     private func apply(_ layout: VMWindowState.InputDeckLayout?) {

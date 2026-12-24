@@ -33,10 +33,16 @@ index 1bf3e36..5895d25 100644
              VMTouchpadView *touchpad = [[VMTouchpadView alloc] initWithTarget:self];
              touchpad.translatesAutoresizingMaskIntoConstraints = NO;
 diff --git a/Platform/iOS/UTMSingleWindowView.swift b/Platform/iOS/UTMSingleWindowView.swift
-index 4b59e06..0187d4a 100644
+index 4b59e06..84c7eae 100644
 --- a/Platform/iOS/UTMSingleWindowView.swift
 +++ b/Platform/iOS/UTMSingleWindowView.swift
-@@ -46,7 +46,11 @@ struct UTMSingleWindowView: View {
+@@ -42,11 +42,17 @@ struct UTMSingleWindowView: View {
+         ZStack {
+             if let session = session {
+                 VMWindowView(id: identifier!, isInteractive: isInteractive).environmentObject(session)
++                    // PureDarwin: a reconnected monitor gets a new window and not the state of the old one
++                    .id(identifier!)
+             } else if isInteractive {
                  #if WITH_REMOTE
                  RemoteContentView(remoteClientState: data!.remoteClient.state).environmentObject(data!)
                  #else
@@ -49,10 +55,18 @@ index 4b59e06..0187d4a 100644
              } else {
                  VStack {
 diff --git a/Platform/iOS/VMSessionState.swift b/Platform/iOS/VMSessionState.swift
-index 0c50f14..acfa47b 100644
+index 0c50f14..a9a3e4b 100644
 --- a/Platform/iOS/VMSessionState.swift
 +++ b/Platform/iOS/VMSessionState.swift
-@@ -136,6 +136,8 @@ import SwiftUI
+@@ -76,6 +76,7 @@ import SwiftUI
+     @Published var windowDeviceMap: [WindowID: VMWindowState.Device] = [:]
+ 
+     @Published var externalWindowBinding: Binding<VMWindowState>?
++    var externalWindowID: WindowID?
+     
+     @Published var hasShownMemoryWarning: Bool = false
+ 
+@@ -136,6 +137,8 @@ import SwiftUI
              }
          }
          if isExternal {
@@ -61,7 +75,7 @@ index 0c50f14..acfa47b 100644
              return // no serial device for external display
          }
          for device in devices {
-@@ -228,7 +230,8 @@ extension VMSessionState: UTMSpiceIODelegate {
+@@ -228,7 +231,8 @@ extension VMSessionState: UTMSpiceIODelegate {
                          // prefer the primary display for the primary window
                          continue
                      }
@@ -72,7 +86,7 @@ index 0c50f14..acfa47b 100644
                          continue
                      }
 diff --git a/Platform/iOS/VMWindowView.swift b/Platform/iOS/VMWindowView.swift
-index fc4e22b..c8bdbe3 100644
+index fc4e22b..8d6d11a 100644
 --- a/Platform/iOS/VMWindowView.swift
 +++ b/Platform/iOS/VMWindowView.swift
 @@ -102,6 +102,9 @@ struct VMWindowView: View {
@@ -85,6 +99,24 @@ index fc4e22b..c8bdbe3 100644
              .ignoresSafeArea()
              #if !os(visionOS)
              if isInteractive && state.isRunning {
+@@ -223,6 +226,7 @@ struct VMWindowView: View {
+             session.registerWindow(state.id, isExternal: !isInteractive)
+             if !isInteractive {
+                 session.externalWindowBinding = $state
++                session.externalWindowID = state.id
+             }
+             state.isDynamicResolutionSupported = session.isDynamicResolutionSupported
+             // in case an alert appeared before we created the view
+@@ -242,7 +246,8 @@ struct VMWindowView: View {
+         }
+         .onDisappear {
+             session.removeWindow(state.id)
+-            if !isInteractive {
++            // PureDarwin: a reconnected monitor may have registered its window already
++            if !isInteractive && session.externalWindowID == state.id {
+                 session.externalWindowBinding = nil
+             }
+             #if os(visionOS)
 diff --git a/Platform/Shared/VMKeyboardMap.m b/Platform/Shared/VMKeyboardMap.m
 --- a/Platform/Shared/VMKeyboardMap.m
 +++ b/Platform/Shared/VMKeyboardMap.m
