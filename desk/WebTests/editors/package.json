@@ -1,0 +1,21 @@
+{
+  "private": true,
+  "description": "Nur zum Testen, nicht Teil der App",
+  "scripts": {
+    "build": "esbuild entry.js --bundle --outfile=out.js --loader:.ttf=dataurl --loader:.svg=dataurl --log-level=error",
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "quill": "2.0.3",
+    "codemirror": "6.0.2",
+    "prosemirror-example-setup": "1.2.4",
+    "prosemirror-model": "1.26.0",
+    "prosemirror-schema-basic": "1.2.5",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-view": "1.45.0",
+    "lexical": "0.54.0",
+    "@lexical/rich-text": "0.54.0",
+    "monaco-editor": "0.58.0",
+    "esbuild": "0.28.2"
+  }
+}

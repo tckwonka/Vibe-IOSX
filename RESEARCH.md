@@ -113,3 +113,14 @@ Kleines RELEASE-Image, `guest_test.py --bench`. „fork_50“ sind 50 Programmst
 - Vergleich: [XeOS](https://apps.apple.com/us/app/xeos-external-display-desktop/id6758286241) (App Store, Käufe in der App) und [DeskMode](https://github.com/micull199/desktop-productivity-app) (Quelltext ohne erkennbare Lizenz, deshalb nichts übernommen) lösen es ebenso: eigener Zeiger, nachgestellte Ereignisse in Webseiten. Beide nennen fremde eingebettete Rahmen als Lücke. VibeDesk erreicht sie über eine Zufallszahl, mit der sich jeder Rahmen selbst bei der App meldet.
 - Eigener Test, Linux: Rechenkern 13 von 13, Browser-Brücke in Chromium 22 von 22. Das sagt noch nichts über WebKit auf dem iPhone.
 - GitHub: Der Standard-Runner `xcode-27` ist für öffentliche Repositories laut [GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) kostenlos. Mac-Läufe brechen zurzeit öfter nach 15 Minuten ohne Rechner ab, auch [bei anderen](https://github.com/orgs/community/discussions/215089). Dann hilft nur neu starten.
+
+### Erster Simulatorlauf von VibeDesk
+
+- Lauf [51555217078](https://github.com/tckwonka/Vibe-IOSX/actions/runs/51555217078), Commit 83e6e62, Xcode 27.1, Simulator iPhone Duo mit iOS 27.2. Kein echtes iPhone.
+- IPA gebaut und geprüft: 787 KB, ARM64, Geräteplattform, unsigniert.
+- Bedientests ohne Monitor: 16 von 20 bestanden. Fehler: Mausrad scrollte doppelt, Download kam nicht an, Sitzung kam danach nicht zurück, dazu ein Testfehler bei der Fensterbreite.
+- Monitor: War er beim Start schon angesteckt, blieb er schwarz. Danach fünf von fünf Wechseln ohne Fensterverlust.
+- App-Wechsel: Der Monitor zeigte weiter den Desktop, nachdem der Test die Einstellungen geöffnet hatte. Ein Bild des iPhones fehlt dazu, und auf einem Gerät kann es anders sein.
+- Tempo bis zur Antwort der Webseite: Zeiger Median 1,1 ms, 95 % unter 3,8 ms. Taste Median 7,8 ms, 95 % unter 15,4 ms.
+- Konsequenz: Fehler behoben, Nachtest offen. Tests laufen ab jetzt auf einem iPhone 18 Pro.
+- Web-Editoren lokal in WebKit (Playwright 1.63): 45 von 45 Schritten in Quill, CodeMirror, ProseMirror, Lexical und Monaco bestanden. Google Docs und Office sind damit nicht geprüft.

@@ -48,11 +48,12 @@ Kein macOS und kein Nachbau davon. Andere iPhone-Apps kann iOS in den Fenstern n
 |---|---|
 | Rechenkern | `swift test --package-path desk/Core`, ohne Swift: `docker run --rm -v "$PWD/desk/Core:/s" -w /s swift:6.2-noble swift test` |
 | Bedienung von Webseiten | `node desk/WebTests/test.js` (braucht Playwright), `BROWSER=webkit` nimmt WebKit |
+| Web-Editoren (Quill, CodeMirror, ProseMirror, Lexical, Monaco) | in `desk/WebTests/editors`: `npm install --ignore-scripts && npm run build && npm test` |
 | IPA und Simulator | GitHub Actions „VibeDesk bauen und testen“, startet beim Hochladen von selbst |
 
 ## Grenzen
 
-- Wechselt man auf dem iPhone die App, zeigt der Monitor vermutlich das gespiegelte iPhone statt des Desktops (Angabe aus einem ähnlichen Projekt, eigener Nachweis steht aus).
+- Wechselt man auf dem iPhone die App, kann der Monitor zum gespiegelten iPhone zurückfallen (Angabe aus einem ähnlichen Projekt). Im Simulator mit iOS 27.2 blieb der Desktop stehen, auf einem echten iPhone ist es nicht geprüft.
 - Inhalte fremder Stylesheets sind für die Seite gesperrt, dort fehlen Effekte beim Überfahren mit dem Zeiger.
 - ZIP: keine verschlüsselten Archive.
 - Mit kostenloser Apple-ID muss die App alle 7 Tage erneuert werden.
