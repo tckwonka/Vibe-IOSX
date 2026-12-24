@@ -1,0 +1,23 @@
+name: Zweiten Bildschirm im Simulator suchen
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 12
+    steps:
+      - run: |
+          set -x
+          U=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([x["udid"] for v in json.load(sys.stdin)["devices"].values() for x in v if x["name"].startswith("iPhone") and "Pro" in x["name"]][-1])')
+          xcrun simctl help | grep -i -E "display|io|ui" ; xcrun simctl help io; xcrun simctl help ui
+          xcrun simctl bootstatus "$U" -b | tail -1
+          open -a Simulator --args -CurrentDeviceUDID "$U"; sleep 25
+          xcrun simctl io "$U" enumerate | head -60
+          osascript -e 'tell application "System Events" to tell process "Simulator" to get name of every menu bar item of menu bar 1'
+          osascript -e 'tell application "System Events" to tell process "Simulator" to get name of every menu item of menu 1 of menu bar item "I/O" of menu bar 1'
+          osascript -e 'tell application "System Events" to tell process "Simulator" to get name of every menu item of menu 1 of menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1'
+          osascript -e 'tell application "Simulator" to activate' -e 'tell application "System Events" to tell process "Simulator" to click menu item 3 of menu 1 of menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1'
+          sleep 8; xcrun simctl io "$U" enumerate | head -80
+          xcrun simctl io "$U" screenshot --display=external ext.png; ls -la
+          true
+        shell: bash {0}
