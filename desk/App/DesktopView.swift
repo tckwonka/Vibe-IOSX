@@ -10,7 +10,7 @@ final class DesktopView: UIView {
     private let wallpaper = CAGradientLayer(), windowLayer = UIView(), snap = UIView()
     private let bar = UIView(), dock = UIView(), clock = UILabel(), battery = UILabel()
     private var barButtons: [DeskButton] = [], dockButtons: [(app: DeskApp, button: DeskButton, dot: UIView)] = []
-    private let overlay = UIView(), pointerView = PointerView()
+    private let overlay = PassView(), pointerView = PointerView()
     private var menu: MenuView?, dialog: DialogView?, toast: UIView?
     private var capture: PointerTarget?, hovered: PointerTarget?
     private(set) var pointer = CGPoint(x: 400, y: 300)
@@ -377,6 +377,11 @@ final class DesktopView: UIView {
 
 extension Array { subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil } }
 
+/// Liegt ueber allem, faengt aber nur Zeiger ueber eigenen Unteransichten.
+private final class PassView: UIView {
+    override func point(inside p: CGPoint, with e: UIEvent?) -> Bool { subviews.contains { !$0.isHidden && $0.frame.contains(p) } }
+}
+
 /// Der gezeichnete Mauszeiger.
 final class PointerView: UIView {
     private let arrow = CAShapeLayer(), image = UIImageView()
@@ -421,7 +426,7 @@ final class DialogView: UIView, PointerTarget {
         message.text = m; message.font = Theme.font(13); message.textColor = Theme.dim; message.numberOfLines = 12
         addSubview(card); card.addSubview(title); card.addSubview(message)
         if let field {
-            field.isSecure = secure; field.text = f ?? ""; field.isFocused = true
+            field.isSecure = secure; field.text = f ?? ""; field.isActive = true
             field.layer.borderWidth = 1; field.layer.borderColor = UIColor(white: 0.5, alpha: 0.4).cgColor
             let stem = ((f ?? "") as NSString).deletingPathExtension as NSString
             field.select(NSRange(location: 0, length: stem.length))
@@ -451,7 +456,7 @@ final class DialogView: UIView, PointerTarget {
     func key(_ k: KeyStroke) {
         if k.key == "Enter" { finish(buttons.count - 1) } else if k.key == "Escape" { finish(0) }
         else if k.isShortcut("v") { if let s = UIPasteboard.general.string { text(s) } }
-        else if k.isShortcut("c") { if let s = field?.copy() { UIPasteboard.general.string = s } }
+        else if k.isShortcut("c") { if let s = field?.copied() { UIPasteboard.general.string = s } }
         else { _ = field?.key(k) }
     }
     func text(_ s: String) { field?.insert(s) }

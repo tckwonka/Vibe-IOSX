@@ -179,7 +179,7 @@ import WebKit
             d.open(.files, payload: ["path": "dok:"]); key("n", [.command, .shift]); type("Ordner A"); key("Enter"); await wait(0.1)
             try same(fm.fileExists(atPath: doc.appendingPathComponent("Ordner A").path), true, "Ordner")
             type("test"); key("c", .command); key("v", .command); await wait(0.1); try same(fm.fileExists(atPath: doc.appendingPathComponent("Test ä 2.txt").path), true, "Kopie")
-            d.text("test ä 2"); await wait(0.9); type("test ä 2"); key("Delete"); await wait(0.1)
+            await wait(0.9); type("test ä 2"); key("Delete"); await wait(0.1)
             try same(fm.fileExists(atPath: doc.appendingPathComponent("Test ä 2.txt").path), false, "Papierkorb")
             guard let t = try fm.contentsOfDirectory(at: FileStore.trash, includingPropertiesForKeys: nil).first(where: { $0.lastPathComponent.hasPrefix("Test ä 2") }) else { throw Miss(s: "nicht im Papierkorb") }
             try FileStore.restore(t); try same(fm.fileExists(atPath: doc.appendingPathComponent("Test ä 2.txt").path), true, "zurückgelegt")

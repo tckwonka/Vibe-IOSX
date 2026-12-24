@@ -17,7 +17,7 @@ final class WebSurface: UIView, PointerTarget {
     /// PDF und Bilder zeigt iOS ohne JavaScript an, dann scrollen wir direkt.
     var isNativeDocument = false
     private(set) var isLent = false
-    var isFocused = false { didSet { if isFocused != oldValue { isFocused ? poll() : clearMarks() } } }
+    var isActive = false { didSet { if isActive != oldValue { isActive ? poll() : clearMarks() } } }
 
     init(configuration: WKWebViewConfiguration) {
         webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 1000, height: 700), configuration: configuration)
@@ -190,7 +190,7 @@ final class WebSurface: UIView, PointerTarget {
     private func showMarks(_ r: [String: Any], _ f: Frame) {
         let editable = r["editable"] as? Bool ?? false
         onEditable?(editable)
-        guard isFocused else { clearMarks(); return }
+        guard isActive else { clearMarks(); return }
         if let c = rect(r["caret"], f) {
             if caret.isHidden || caret.frame != c {
                 caret.frame = c; caret.isHidden = false
@@ -213,7 +213,7 @@ final class WebSurface: UIView, PointerTarget {
     private func schedulePoll() {
         guard !pollPlanned else { return }
         pollPlanned = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.pollPlanned = false; if self?.isFocused == true { self?.poll() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.pollPlanned = false; if self?.isActive == true { self?.poll() } }
     }
     private func poll() { add(.poll) }
 

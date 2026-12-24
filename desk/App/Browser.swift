@@ -69,7 +69,7 @@ final class BrowserContent: DeskContent {
     }
     private func select(_ i: Int) {
         guard tabs.indices.contains(i) else { return }
-        surface?.isFocused = false
+        surface?.isActive = false
         current = i
         if let u = tabs[i].pending { tabs[i].pending = nil; tabs[i].surface.webView.load(URLRequest(url: u)) }
         for (j, t) in tabs.enumerated() { t.surface.isHidden = j != i }
@@ -144,12 +144,12 @@ final class BrowserContent: DeskContent {
         let was = isAddressFocused
         isAddressFocused = on
         let front = desktop?.front === self || desktop == nil
-        address.isFocused = on && front; surface?.isFocused = !on && front
+        address.isActive = on && front; surface?.isActive = !on && front
         if on, !was { address.text = web?.url.map { $0.isFileURL ? $0.lastPathComponent : $0.absoluteString } ?? "" }
         if on, select || !was { address.selectAll() }
         if !on { address.text = Address.display(web?.url) }
     }
-    override func focusChanged(_ f: Bool) { address.isFocused = f && isAddressFocused; surface?.isFocused = f && !isAddressFocused }
+    override func focusChanged(_ f: Bool) { address.isActive = f && isAddressFocused; surface?.isActive = f && !isAddressFocused }
     private func submit() { if let u = Address.url(from: address.text, engine: Prefs.engine) { load(u) } }
     func load(_ u: URL) { web?.load(URLRequest(url: u)); focusAddress(false); refresh() }
     private func reloadPage() { if web?.url != nil { web?.reload() } }
@@ -197,7 +197,7 @@ final class BrowserContent: DeskContent {
         return k.key != "Escape"
     }
     override func text(_ s: String) { if isAddressFocused { address.insert(s) } else { surface?.text(s, code: Desk.shared.lastCode(for: s)) } }
-    override func copy(cut: Bool) { if isAddressFocused { if let s = cut ? address.cut() : address.copy() { UIPasteboard.general.string = s } } else { surface?.copy(cut: cut) } }
+    override func copy(cut: Bool) { if isAddressFocused { if let s = cut ? address.cut() : address.copied() { UIPasteboard.general.string = s } } else { surface?.copy(cut: cut) } }
     override func paste() { if isAddressFocused { if let s = UIPasteboard.general.string { address.insert(s) } } else { surface?.paste() } }
     private var lastSearch = ""
     private func find() {

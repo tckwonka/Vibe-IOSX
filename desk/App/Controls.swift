@@ -344,7 +344,7 @@ final class DeskText: UIView, PointerTarget, UITextViewDelegate {
     private let caret = UIView(), marks = CAShapeLayer(), hint = UILabel()
     private let single: Bool
     private var dragOrigin: Int?, goalX: CGFloat?
-    var isFocused = false { didSet { refresh() } }
+    var isActive = false { didSet { refresh() } }
     var isSecure = false
     var onChange: (() -> Void)?
     var onSubmit: (() -> Void)?
@@ -433,7 +433,7 @@ final class DeskText: UIView, PointerTarget, UITextViewDelegate {
     private func refresh() {
         hint.isHidden = engine.text.length > 0
         let s = engine.selection
-        caret.isHidden = !isFocused || s.length > 0
+        caret.isHidden = !isActive || s.length > 0
         caret.layer.removeAllAnimations()
         if !caret.isHidden {
             caret.frame = caretRect(engine.focus)
@@ -454,7 +454,7 @@ final class DeskText: UIView, PointerTarget, UITextViewDelegate {
             }
         }
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        marks.fillColor = Theme.selection.resolvedColor(with: traitCollection).withAlphaComponent(isFocused ? 0.35 : 0.15).cgColor
+        marks.fillColor = Theme.selection.resolvedColor(with: traitCollection).withAlphaComponent(isActive ? 0.35 : 0.15).cgColor
         marks.path = path.cgPath
         CATransaction.commit()
     }
@@ -484,8 +484,8 @@ final class DeskText: UIView, PointerTarget, UITextViewDelegate {
     func select(_ r: NSRange) { engine.select(r.location, NSMaxRange(r)); reveal() }
     func undo() { apply(engine.undo()) }
     func redo() { apply(engine.redo()) }
-    func copy() -> String? { engine.selection.length > 0 && !isSecure ? engine.selected : nil }
-    func cut() -> String? { let s = copy(); if s != nil { apply([engine.insert("")].compactMap { $0 }) }; return s }
+    func copied() -> String? { engine.selection.length > 0 && !isSecure ? engine.selected : nil }
+    func cut() -> String? { let s = copied(); if s != nil { apply([engine.insert("")].compactMap { $0 }) }; return s }
 
     func key(_ k: KeyStroke) -> Bool {
         let m = k.modifiers, word = m.contains(.option) || m.contains(.control), line = m.contains(.command), ext = m.contains(.shift)

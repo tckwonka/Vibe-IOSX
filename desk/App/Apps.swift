@@ -58,7 +58,7 @@ final class EditorContent: DeskContent {
         for v in [area, bar] { addSubview(v) }
         for v in [tools!, search, status] { bar.addSubview(v) }
         search.isHidden = true
-        area.isFocused = true
+        area.isActive = true
         area.view.accessibilityIdentifier = "Text"
         area.onChange = { [weak self] in self?.changed() }
         area.onFocusRequest = { [weak self] in self?.focus(search: false) }
@@ -99,12 +99,12 @@ final class EditorContent: DeskContent {
         status.frame = CGRect(x: bounds.width - 212, y: 0, width: 200, height: 36); status.isHidden = bounds.width < (isSearching ? 690 : 430)
         area.frame = CGRect(x: 0, y: 36, width: bounds.width, height: bounds.height - 36)
     }
-    override func focusChanged(_ f: Bool) { area.isFocused = f && !isSearchFocused; search.isFocused = f && isSearchFocused; if !f { writeDraft() } }
+    override func focusChanged(_ f: Bool) { area.isActive = f && !isSearchFocused; search.isActive = f && isSearchFocused; if !f { writeDraft() } }
     private var isSearchFocused = false
-    private func focus(search s: Bool) { isSearchFocused = s; area.isFocused = !s; search.isFocused = s }
+    private func focus(search s: Bool) { isSearchFocused = s; area.isActive = !s; search.isActive = s }
     private func toggleSearch() {
         isSearching.toggle(); search.isHidden = !isSearching
-        focus(search: isSearching); if isSearching { if let s = area.copy(), !s.contains("\n") { search.text = s }; search.selectAll() }
+        focus(search: isSearching); if isSearching { if let s = area.copied(), !s.contains("\n") { search.text = s }; search.selectAll() }
         setNeedsLayout()
     }
     private func find(_ back: Bool) {
@@ -189,7 +189,7 @@ final class EditorContent: DeskContent {
         return (isSearchFocused ? search : area).key(k)
     }
     override func text(_ s: String) { (isSearchFocused ? search : area).insert(s) }
-    override func copy(cut: Bool) { let t = isSearchFocused ? search : area; if let s = cut ? t.cut() : t.copy() { UIPasteboard.general.string = s } }
+    override func copy(cut: Bool) { let t = isSearchFocused ? search : area; if let s = cut ? t.cut() : t.copied() { UIPasteboard.general.string = s } }
     override func paste() { if let s = UIPasteboard.general.string { (isSearchFocused ? search : area).insert(s, typing: false) } }
 }
 
@@ -221,7 +221,7 @@ final class ViewerContent: DeskContent {
     private static func src(_ u: URL) -> String { u.absoluteString.replacingOccurrences(of: "'", with: "%27") }
     override var payload: [String: String] { url.map { ["path": FileStore.store($0)] } ?? [:] }
     override func layoutSubviews() { super.layoutSubviews(); surface.desktop = desktop; surface.frame = bounds }
-    override func focusChanged(_ f: Bool) { surface.isFocused = f }
+    override func focusChanged(_ f: Bool) { surface.isActive = f }
     override var menus: [(title: String, items: [MenuItem])] {
         [("Datei", [MenuItem(title: "An iPhone-App senden …", isEnabled: url != nil) { [weak self] in if let u = self?.url { Desk.shared.share([u]) } }]),
          ("Ansicht", [MenuItem(title: "Größer", shortcut: "⌘+") { [weak self] in self?.zoom(1.2) }, MenuItem(title: "Kleiner", shortcut: "⌘-") { [weak self] in self?.zoom(1 / 1.2) }])]
