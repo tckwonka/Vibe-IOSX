@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Prueft eine IPA auf einem laufenden vphone-Telefon: installieren, starten, Startansicht erkennen, nach 30 s
+noch im Vordergrund. Mit --guest wird zusaetzlich das Gast-Image eingerichtet und PureDarwin gestartet.
+Jeder Schritt endet als PASS, FAIL, BLOCKED oder SKIPPED mit Grund und Dauer. Exit 0 nur, wenn alles PASS ist."""
+import argparse, base64, hashlib, importlib.util, json, sys, time
+from pathlib import Path
+
+
+class Blocked(Exception):
+    pass
+
+
+class Run:
+    def __init__(self, a):
+        self.a, self.steps, self.out = a, [], Path(a.out)
+        self.out.mkdir(parents=True, exist_ok=True)
+        spec = importlib.util.spec_from_file_location("vphoned", Path(a.app_dir) / "vphoned.py")
+        self.v = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.v)
+        self.v.PORT = a.port
+
+    def step(self, name, fn, needs_ok=True):
+        start = time.time()
+        if needs_ok and any(s["result"] != "PASS" for s in self.steps):
+            result, reason = "SKIPPED", "ein frueherer Schritt ist nicht bestanden"
+        else:
+            try:
+                result, reason = "PASS", fn() or ""
+            except Blocked as e:
+                result, reason = "BLOCKED", str(e)
+            except Exception as e:  # jeder andere Fehler ist ein FAIL, nie ein stiller Erfolg
+                result, reason = "FAIL", f"{type(e).__name__}: {e}"
+        self.steps.append({"step": name, "result": result, "reason": str(reason)[:500], "seconds": round(time.time() - start, 1)})
+        print(f"{result:8}{name}: {str(reason)[:200]} ({self.steps[-1]['seconds']} s)", flush=True)
+
+    # --- Telefon ---
+    def shot(self, name):
+        (self.out / f"{name}.jpg").write_bytes(base64.b64decode(self.v.rpc("screen.screenshot")["data"]))
+
+    def ids(self):
+        """Kennungen und Texte der sichtbaren Oberflaeche."""
+        found, todo = set(), [self.v.rpc("ui.tree", {"nested": True}).get("roots", [])]
+        while todo:
+            n = todo.pop()
+            if isinstance(n, list):
+                todo += n
+            elif isinstance(n, dict):
+                found |= {n.get("identifier"), n.get("label")}
+                todo.append(n.get("children") or [])
+        return found - {None, ""}
+
+    def foreground(self):
+        return self.a.bundle_id in json.dumps(self.v.rpc("apps.foreground"))
+
+    def start_view(self):
+        return self.foreground() and "pd.title" in self.ids()
+
+    def wait(self, what, fn, seconds):
+        end = time.time() + seconds
+        while time.time() < end:
+            try:
+                if fn():
+                    return
+            except RuntimeError:
+                pass  # Oberflaeche wechselt gerade
+            time.sleep(2)
+        raise AssertionError(f"{what} nach {seconds} s nicht erreicht")
+
+    def tap(self, identifier):
+        self.v.rpc("ui.tap_element", {"identifier": identifier, "match": "exact"})
+
+    # --- Schritte ---
+    def checksum(self):
+        have = hashlib.sha256(Path(self.a.ipa).read_bytes()).hexdigest()
+        assert have == self.a.sha256.lower(), f"IPA hat {have[:16]}, erwartet {self.a.sha256[:16]}"
+        return have[:16]
+
+    def reachable(self):
+        try:
+            self.v.http("GET", "/v1/health", timeout=10)
+            self.v.rpc("screen.unlock")
+        except (OSError, RuntimeError) as e:
+            raise Blocked(f"Telefon auf Port {self.a.port} nicht erreichbar: {e}")
+
+    def install(self):
+        guest = "/var/root/Library/Caches/" + Path(self.a.ipa).name
+        self.v.put(self.a.ipa, guest)
+        self.v.rpc("apps.install", {"path": guest}, timeout=600)
+
+    def launch(self):
+        self.v.rpc("apps.terminate", {"bundle_id": self.a.bundle_id}) if self.foreground() else None
+        self.v.rpc("screen.unlock")
+        time.sleep(2)
+        self.v.rpc("apps.launch", {"bundle_id": self.a.bundle_id})
+        self.wait("Startansicht", self.start_view, 90)
+        self.shot("startansicht")
+
+    def stays(self):
+        time.sleep(30)
+        self.shot("nach-30s")
+        assert self.start_view(), "Startansicht nicht mehr im Vordergrund"
+
+    def home_is_rejected(self):
+        self.v.rpc("input.button", {"name": "home"})
+        time.sleep(4)
+        self.shot("home")
+        assert not self.start_view(), "Pruefung haelt den Home-Bildschirm fuer die App"
+
+    def guest(self):
+        data = self.v.rpc("apps.data_dir", {"bundle_id": self.a.bundle_id})
+        path = data if isinstance(data, str) else next(x for x in data.values() if isinstance(x, str) and x.startswith("/"))
+        self.v.rpc("apps.terminate", {"bundle_id": self.a.bundle_id})
+        self.v.put(self.a.guest, f"{path}/Documents/{Path(self.a.guest).name}")
+        self.v.rpc("apps.launch", {"bundle_id": self.a.bundle_id})
+        self.wait("gefundenes Image", lambda: self.ids() & {"pd.setup", "pd.start"}, 90)
+        if "pd.setup" in self.ids():
+            self.tap("pd.setup")
+        self.wait("Startknopf", lambda: "pd.start" in self.ids(), 900)
+        self.shot("eingerichtet")
+        self.tap("pd.start")
+        # Der Verlauf wird als Bilder abgelegt. Ob der Desktop bedienbar ist, entscheidet dieser Schritt nicht.
+        for i in range(self.a.guest_minutes * 2):
+            time.sleep(30)
+            self.shot(f"gast-{i * 30 + 30:04d}s")
+            assert self.foreground(), "App ist nicht mehr im Vordergrund"
+        return "App laeuft mit Gast, Bilder einzeln pruefen"
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--ipa", required=True); p.add_argument("--sha256", required=True)
+    p.add_argument("--bundle-id", required=True); p.add_argument("--app-dir", required=True)
+    p.add_argument("--port", type=int, default=4456); p.add_argument("--out", required=True)
+    p.add_argument("--guest"); p.add_argument("--guest-minutes", type=int, default=10)
+    r = Run(a := p.parse_args())
+    r.step("Pruefsumme der IPA", r.checksum)
+    r.step("Telefon erreichbar", r.reachable)
+    r.step("Installieren", r.install)
+    r.step("Startansicht", r.launch)
+    r.step("Nach 30 s im Vordergrund", r.stays)
+    r.step("Gegenprobe Home-Bildschirm", r.home_is_rejected)
+    if a.guest:
+        r.step("PureDarwin in der App", r.guest)
+    (r.out / "vphone.json").write_text(json.dumps({"ipa_sha256": a.sha256, "bundle_id": a.bundle_id, "steps": r.steps}, indent=2), "utf-8")
+    return 0 if all(s["result"] == "PASS" for s in r.steps) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
