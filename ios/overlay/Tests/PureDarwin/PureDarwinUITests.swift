@@ -61,10 +61,10 @@ final class PureDarwinUITests: XCTestCase {
             snapshot(String(format: "boot-%03d", i * 10))
             XCTAssertEqual(app.state, .runningForeground)
             shown = guestPixels()
-            // fertig gebootet: das Bild ist da und aendert sich 40 Sekunden lang nicht mehr
+            // fertig gebootet: das Bild ist da und aendert sich 80 Sekunden lang nicht mehr
             same = shown == last ? same + 1 : 0
             last = shown
-            if shown > 20_000 && i >= 12 && same >= 4 { break }
+            if shown > 20_000 && i >= 12 && same >= 8 { break }
         }
         XCTAssertGreaterThan(shown, 20_000, "Der Gast zeigt kein Bild")
         // Bildschirmtastatur der App: der Befehl und seine Ausgabe muessen auf dem Bild des Gasts erscheinen

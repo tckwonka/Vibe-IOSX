@@ -16,7 +16,8 @@ if (-not $RunId) {
     # Nur der Lauf mit genau dieser Kennung zaehlt, nie der letzte erfolgreiche
     for ($i = 0; $i -lt 20 -and -not $RunId; $i++) {
         Start-Sleep 3
-        $RunId = & $gh run list -R $c.repo --workflow build-ipa.yml -L 10 --json databaseId,displayTitle --jq ".[] | select(.displayTitle | endswith(`"$id`")) | .databaseId"
+        $runs = & $gh run list -R $c.repo --workflow build-ipa.yml -L 10 --json databaseId,displayTitle | Out-String | ConvertFrom-Json
+        $RunId = $runs | Where-Object { $_.displayTitle.EndsWith($id) } | ForEach-Object { $_.databaseId }
     }
     if (-not $RunId) { throw "Lauf $id nicht gefunden" }
     & $gh run watch $RunId -R $c.repo --interval 30 --exit-status | Out-Null
