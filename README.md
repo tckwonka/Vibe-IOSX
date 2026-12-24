@@ -28,6 +28,8 @@ Mit kostenloser Apple-ID muss die App alle 7 Tage in SideStore erneuert werden, 
 
 @ liegt auf der rechten Wahltaste + L, wie am Mac. Mit einem Monitor an USB-C zeigt der Monitor den Gast und das iPhone wird Trackpad und Tastatur.
 
+Die Prüfliste für das echte iPhone steht in [GERAETETEST.md](GERAETETEST.md).
+
 ## Zurück zum Anfang
 
 „Auf Auslieferungszustand zurücksetzen“ löscht die Sitzung im Gast, das geprüfte Image bleibt. Die App zu löschen entfernt alles.
