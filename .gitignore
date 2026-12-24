@@ -10,3 +10,4 @@
 *.mobileprovision
 *.mobiledevicepairing
 !/ios/overlay/Platform/iOS/PureDarwin/PureDarwinData/session-*.qcow2
+__pycache__/
