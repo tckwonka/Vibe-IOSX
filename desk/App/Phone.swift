@@ -142,6 +142,20 @@ final class PhoneController: UIViewController {
         }
         #endif
     }
+    /// Ein Monitor ist da, iOS hat uns aber keine Szene dafuer gegeben: noch einmal anmelden.
+    func renewMonitorIfMissed() {
+        #if SDK27
+        guard #available(iOS 27.0, *), let r = registration as? UISceneAccessoryRegistration, !Desk.shared.hasMonitor, r.isAvailable || UIScreen.screens.count > 1 else { return }
+        unregisterSceneAccessory(r); registerMonitor()
+        #endif
+    }
+    /// Fuer den Selbsttest
+    var monitorState: String {
+        #if SDK27
+        if #available(iOS 27.0, *), let r = registration as? UISceneAccessoryRegistration { return r.isAvailable ? "verfuegbar" : "nicht verfuegbar" }
+        #endif
+        return "ohne Anmeldung"
+    }
 
     private func button(_ symbol: String?, _ name: String, _ f: @escaping () -> Void) -> UIButton {
         var c = UIButton.Configuration.filled()

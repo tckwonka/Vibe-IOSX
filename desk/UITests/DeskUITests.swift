@@ -17,7 +17,7 @@ final class DeskUITests: XCTestCase {
         app.textViews["Tasten"].typeText("Hallo Welt")
         shot("getippt")
         XCTAssertEqual(text.value as? String, "Hallo Welt")
-        app.keyboards.keys.element(boundBy: 0).tap()
+        app.keyboards.keys["a"].firstMatch.tap()
         app.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue)
         XCTAssertEqual((text.value as? String)?.hasPrefix("Hallo Wel"), true)
         XCUIDevice.shared.press(.home); sleep(2); app.activate(); sleep(2)

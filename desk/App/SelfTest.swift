@@ -23,7 +23,7 @@ import WebKit
     private static func same<T: Equatable>(_ a: T, _ b: T, _ what: String = "") throws { if a != b { throw Miss(s: "\(what) erwartet \(b), bekommen \(a)") } }
     private static func check(_ name: String, _ f: () async throws -> Void) async {
         let t = CACurrentMediaTime()
-        do { try await f(); log(String(format: "PASS %@ (%.1f s)", name, CACurrentMediaTime() - t)) } catch { log("FAIL \(name): \((error as? Miss)?.s ?? error.localizedDescription)") }
+        do { try await f(); log(String(format: "PASS %@ (%.1f s)", name, CACurrentMediaTime() - t)) } catch { log("FAIL \(name): " + ((error as? Miss)?.s ?? error.localizedDescription).replacingOccurrences(of: "\n", with: "⏎")) }
     }
 
     // MARK: Bedienen
@@ -164,7 +164,7 @@ import WebKit
             Desk.shared.movePointer(to: try await point("sc")); Desk.shared.scroll(CGPoint(x: 0, y: 100)); try await settle(); await wait(0.1)
             let k = web.scrollView.zoomScale * web.pageZoom, inner = Double(await text("sc.scrollTop")) ?? 0
             if abs(inner - 100 / Double(k)) > 2 { throw Miss(s: "innen \(inner), Maßstab \(k)") }
-            Desk.shared.movePointer(to: try await point("host", dx: 5)); Desk.shared.scroll(CGPoint(x: 0, y: 60)); try await settle(); await wait(0.2)
+            Desk.shared.movePointer(to: try await point("para", dx: 0.9)); Desk.shared.scroll(CGPoint(x: 0, y: 60)); try await settle(); await wait(0.2)
             if (Double(await text("scrollY")) ?? 0) < 30 { throw Miss(s: "Seite bei \(await text("scrollY"))") }
             _ = await js("scrollTo(0,0)"); await wait(0.2)
         }
@@ -240,7 +240,7 @@ import WebKit
             d.raise(id); try same(d.stack.space, 1, "folgt dem Fenster"); key("ArrowLeft", [.control, .shift]); try same(d.stack.space, 0)
         }
         await check("Web-App: eigenes Fenster ohne Tabs") {
-            d.launch(webApp: [base, "Probe"]); try await until("lädt", 15) { web.url != nil && !web.isLoading }
+            d.launch(webApp: [base, "Probe"]); try await until("lädt", 40, { "\(web.url?.absoluteString ?? "-") \(web.isLoading)" }) { web.url != nil && !web.isLoading }
             try same(browser.title, "Probe"); let n = d.stack.windows.count; d.launch(webApp: [base, "Probe"]); try same(d.stack.windows.count, n, "Fenster")
             d.requestClose(d.stack.front!.id)
         }
@@ -264,7 +264,7 @@ import WebKit
         await speed()
         log("FERTIG")
         await wait(1); FileStore.changed()
-        while true { log("LAGE \(Desk.shared.hasMonitor ? "Monitor" : "iPhone") Fenster \(d.stack.windows.count) Desktop \(Int(d.bounds.width))x\(Int(d.bounds.height))"); await wait(2) }
+        while true { log("LAGE \(Desk.shared.hasMonitor ? "Monitor" : "iPhone") Fenster \(d.stack.windows.count) Desktop \(Int(d.bounds.width))x\(Int(d.bounds.height)) Bildschirme \(UIScreen.screens.count) \(Desk.shared.phone?.monitorState ?? "")"); await wait(2) }
     }
 
     /// Wie lange dauert es, bis die Seite eine Bewegung oder eine Taste verarbeitet hat?

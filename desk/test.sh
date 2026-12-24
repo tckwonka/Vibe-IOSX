@@ -17,9 +17,10 @@ python3 check_ipa.py "$OUT/VibeDesk.ipa" --out "$OUT/build.json" || exit 1
 UDID=$(xcrun simctl list devices available -j | python3 -c '
 import json, re, sys
 d = json.load(sys.stdin)["devices"]
-r = max((r for r in d if re.search(r"\.iOS-\d", r) and any(x["name"].startswith("iPhone") for x in d[r])), key=lambda r: [int(x) for x in re.findall(r"\d+", r.split("iOS-")[1])])
-p = sorted((x for x in d[r] if x["name"].startswith("iPhone")), key=lambda x: (x["name"] != "iPhone 18 Pro", "Pro" not in x["name"]))[0]
-print(p["udid"]); print(r, p["name"], file=sys.stderr)')
+c = [(x["name"] == "iPhone 18 Pro", "Pro" in x["name"], [int(n) for n in re.findall(r"\d+", r.split("iOS-")[1])[:2]], x["name"], x["udid"], r) for r in d if re.search(r"\.iOS-\d", r) for x in d[r] if x["name"].startswith("iPhone")]
+print("Simulatoren:", sorted({(x[5].split(".")[-1], x[3]) for x in c}), file=sys.stderr)
+p = max(c)
+print(p[4]); print(p[5], p[3], file=sys.stderr)')
 xcodebuild -project VibeDesk.xcodeproj -scheme VibeDesk -configuration Debug -destination "id=$UDID" -derivedDataPath "$DD" SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG $FLAGS" ARCHS=arm64 build-for-testing > "$OUT/sim-build.log" 2>&1 \
   || { errors "$OUT/sim-build.log"; exit 1; }
 APP="$DD/Build/Products/Debug-iphonesimulator/VibeDesk.app"; ID=io.github.vibeiosx.desk

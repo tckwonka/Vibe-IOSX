@@ -76,6 +76,7 @@ final class Desk: NSObject {
             self.desktop.setFullscreen(c.windowID, on)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(copied), name: UIPasteboard.changedNotification, object: nil)
+        Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in if UIApplication.shared.applicationState == .active { self?.phone?.renewMonitorIfMissed() } }
         mouse.start(); WebHub.shared.updateRules()
         // Musik und Videos aus dem Browser laufen weiter, wenn das iPhone gesperrt oder eine andere App vorn ist
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])

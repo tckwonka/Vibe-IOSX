@@ -148,7 +148,8 @@ final class WebSurface: UIView, PointerTarget {
             await focused("key", a)
         case .text(let s): await focused("text", s)
         case let .call(f, a, done):
-            done?(await focused(f, a))
+            let r = await focused(f, a) // nicht in den Aufruf ziehen: ohne `done` liefe es sonst gar nicht
+            done?(r)
         case let .drop(list, p): _ = await descend("dropFiles", CGPoint(x: p.x / scale, y: p.y / scale), ["m": 0, "list": list], from: Frame())
         case .poll: await focused("state", nil)
         }
