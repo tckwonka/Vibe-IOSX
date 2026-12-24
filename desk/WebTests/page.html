@@ -17,10 +17,12 @@ body{margin:0;font:16px/20px Arial;height:3000px} body>*{position:absolute}
 <div id=sc style="left:300px;top:120px"><div style="height:500px">lang</div></div>
 <iframe id=fr src="INNER" style="left:300px;top:220px;width:300px;height:150px;border:5px solid red"></iframe>
 <div id=host style="left:650px;top:50px"></div>
+<div id=dq draggable=true style="left:650px;top:160px;width:60px;height:30px">zieh</div><div id=dz style="left:750px;top:160px;width:100px;height:60px;background:#ddd"></div>
 <div id=react style="left:650px;top:120px"></div>
 <script>
 window.log=[];const L=(e)=>log.push(e.type+':'+(e.target.id||e.target.nodeName));
 for(const t of ['pointerdown','mousedown','pointerup','mouseup','click','dblclick','contextmenu','focusin','focusout','change'])addEventListener(t,L,true);
+dq.ondragstart=(e)=>e.dataTransfer.setData('text/plain','Fracht');dz.ondragover=(e)=>e.preventDefault();dz.ondrop=(e)=>{e.preventDefault();dz.textContent=e.dataTransfer.files.length?'Datei '+e.dataTransfer.files[0].name:e.dataTransfer.getData('text/plain')};
 form.onsubmit=(e)=>{e.preventDefault();log.push('submit:'+name_.value)};window.name_=document.getElementById('name');
 const r=host.attachShadow({mode:'open'});r.innerHTML='<button id=sb style="width:80px;height:30px">Schatten</button>';r.querySelector('button').onclick=()=>window.shadowHit=1;
 host.style.width='90px';

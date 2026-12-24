@@ -64,14 +64,14 @@ final class WebSurface: UIView, PointerTarget {
     }
     private var jobs: [Job] = [], running = false
     private(set) var frames: [String: WKFrameInfo] = [:]
-    private var captured: Frame?, keyFrame = Frame(), buttonDown = false
+    private var captured: Frame?
     /// Fuer Messungen: Dauer des letzten Auftrags
     private(set) var lastLatency: TimeInterval = 0
     var isIdle: Bool { jobs.isEmpty && !running }
 
     func register(frame id: String, _ info: WKFrameInfo) { if frames[id] == nil { frames[id] = info } }
     /// Neue Seite: Alles Alte gilt nicht mehr.
-    func pageChanged() { frames = [:]; captured = nil; keyFrame = Frame(); isNativeDocument = false; clearMarks(); onEditable?(false) }
+    func pageChanged() { frames = [:]; captured = nil; isNativeDocument = false; clearMarks(); onEditable?(false) }
 
     private func add(_ j: Job) {
         guard !isLent else { return }
@@ -115,13 +115,12 @@ final class WebSurface: UIView, PointerTarget {
             var a = args
             a["x"] = (p.x - frame.origin.x) / frame.scale; a["y"] = (p.y - frame.origin.y) / frame.scale
             let r = await js(f, a, frame)
-            guard let sub = r["frame"] as? [String: Any], let id = sub["id"] as? String else { return (r, frame) }
-            guard let info = frames[id] else {
+            guard let sub = r["frame"] as? [String: Any] else { return (r, frame) }
+            guard let inner = enter(sub, from: frame) else {
                 if f == "wheel" { a["own"] = true; return (await js(f, a, frame), frame) }
                 return ([:], frame)
             }
-            let k = Self.number(sub["k"]) ?? 1
-            frame = Frame(info: info, origin: CGPoint(x: frame.origin.x + (Self.number(sub["ox"]) ?? 0) * frame.scale, y: frame.origin.y + (Self.number(sub["oy"]) ?? 0) * frame.scale), scale: frame.scale * k)
+            frame = inner
         }
         return ([:], frame)
     }
@@ -133,7 +132,7 @@ final class WebSurface: UIView, PointerTarget {
             let q = CGPoint(x: p.x / scale, y: p.y / scale)
             let args: [String: Any] = ["t": e.phase.rawValue, "b": e.button.rawValue, "n": e.clicks, "m": e.modifiers.rawValue]
             let (r, frame) = await descend("pointer", q, args, from: captured ?? Frame())
-            if e.phase == .down { captured = frame; keyFrame = frame }
+            if e.phase == .down { captured = frame }
             if e.phase == .up { captured = nil }
             handle(r, frame)
         case let .wheel(d, p, m):
@@ -142,17 +141,31 @@ final class WebSurface: UIView, PointerTarget {
             let (r, frame) = await descend("wheel", q, ["dx": d.x / scale, "dy": d.y / scale, "m": m.rawValue], from: Frame())
             // Ganz am Rand eines Rahmens scrollt die Seite darum weiter
             if frame.info != nil, (r["done"] as? Bool) != true { _ = await js("wheel", ["x": q.x, "y": q.y, "dx": d.x / scale, "dy": d.y / scale, "m": m.rawValue, "own": true], Frame()) }
-            if !caret.isHidden || marks.path != nil { handle(await js("state", nil, keyFrame), keyFrame) }
+            if !caret.isHidden || marks.path != nil { await focused("state", nil) }
         case let .key(k, text):
             var a: [String: Any] = ["k": k.key, "c": k.code, "m": k.modifiers.rawValue, "r": k.isRepeat]
             if let text { a["x"] = text }
-            handle(await js("key", a, keyFrame), keyFrame)
-        case .text(let s): handle(await js("text", s, keyFrame), keyFrame)
+            await focused("key", a)
+        case .text(let s): await focused("text", s)
         case let .call(f, a, done):
-            let r = await js(f, a, keyFrame)
-            handle(r, keyFrame); done?(r)
-        case .poll: handle(await js("state", nil, keyFrame), keyFrame)
+            done?(await focused(f, a))
+        case .poll: await focused("state", nil)
         }
+    }
+    /// Ruft den Rahmen, der gerade den Fokus hat. Jede Seite nennt dafuer ihren aktiven Rahmen.
+    @MainActor @discardableResult private func focused(_ f: String, _ a: Any?) async -> [String: Any] {
+        var frame = Frame()
+        for _ in 0..<8 {
+            let r = await js(f, a, frame)
+            guard let next = r["frame"] as? [String: Any] else { handle(r, frame); return r }
+            guard let inner = enter(next, from: frame) else { return [:] }
+            frame = inner
+        }
+        return [:]
+    }
+    private func enter(_ sub: [String: Any], from f: Frame) -> Frame? {
+        guard let id = sub["id"] as? String, let info = frames[id] else { return nil }
+        return Frame(info: info, origin: CGPoint(x: f.origin.x + (Self.number(sub["ox"]) ?? 0) * f.scale, y: f.origin.y + (Self.number(sub["oy"]) ?? 0) * f.scale), scale: f.scale * (Self.number(sub["k"]) ?? 1))
     }
 
     // MARK: Antworten der Seite

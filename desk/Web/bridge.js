@@ -153,7 +153,7 @@
     if (p.n === 2) { sel.modify('move', 'backward', 'word'); sel.modify('extend', 'forward', 'word'); }
     else if (p.n >= 3) { sel.modify('move', 'backward', 'paragraphboundary'); sel.modify('extend', 'forward', 'paragraphboundary'); }
     // Links zieht man nicht zum Markieren, ein Klick mit leichtem Zittern soll ein Klick bleiben
-    else if (!linkOf(target)) S.drag = { kind: 'text' };
+    else if (!linkOf(target) && !(S.down && S.down.draggable)) S.drag = { kind: 'text' };
   }
 
   function dragRange(x) {
@@ -175,6 +175,39 @@
       const r = caretAt(p.x, p.y), sel = getSelection();
       if (r && sel.anchorNode) sel.extend(r.startContainer, r.startOffset);
     }
+  }
+
+  // MARK: Ziehen und Ablegen
+
+  const dragEvent = (type, target, p, dt, extra) => target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: !/end$|leave$/.test(type), composed: true, view: window, clientX: p.x, clientY: p.y, screenX: p.x, screenY: p.y, dataTransfer: dt, ...mods(p.m), ...extra }));
+
+  function dndMove(target, p) {
+    const d = S.dnd;
+    if (d.source) dragEvent('drag', d.source, p, d.dt);
+    if (d.over !== target) {
+      const old = d.over;
+      d.over = target;
+      dragEvent('dragenter', target, p, d.dt, { relatedTarget: old });
+      if (old && old.isConnected) dragEvent('dragleave', old, p, d.dt, { relatedTarget: target });
+    }
+    d.ok = !dragEvent('dragover', target, p, d.dt);
+  }
+  function dndEnd(target, p) {
+    dndMove(target, p);
+    const d = S.dnd;
+    S.dnd = null;
+    if (d.ok) dragEvent('drop', target, p, d.dt); else dragEvent('dragleave', target, p, d.dt);
+    if (d.source && d.source.isConnected) dragEvent('dragend', d.source, p, d.dt);
+    return d.ok;
+  }
+  /// Dateien aus dem Desktop auf eine Seite ziehen.
+  function dropFiles(p) {
+    const target = hit(p.x, p.y), f = frameAt(target, p.x, p.y);
+    if (f) return { frame: f };
+    const input = closest(target, (e) => isInput(e) && e.type === 'file') || (closest(target, (n) => n instanceof HTMLLabelElement) || {}).control;
+    if (isInput(input) && input.type === 'file') { S.file = input; return files(p.list); }
+    S.dnd = { source: null, dt: transfer(p.list), over: null, ok: false };
+    return { dropped: dndEnd(target, p) };
   }
 
   function frameAt(e, x, y) {
@@ -219,6 +252,13 @@
     }
     if (p.t === 'leave') { setOver(null, p); return out; }
     if (p.t === 'move') {
+      const d = S.down;
+      if (d && d.draggable && Math.hypot(p.x - d.x, p.y - d.y) > 4) {
+        const source = d.draggable, dt = new DataTransfer();
+        d.draggable = null;
+        if (dragEvent('dragstart', source, p, dt)) { mouse('pointercancel', source, p); S.drag = null; S.dnd = { source, dt, over: null, ok: false }; }
+      }
+      if (S.dnd) { dndMove(target, p); return { cursor: S.dnd.ok ? 'grabbing' : 'not-allowed' }; }
       setOver(target, p);
       const to = captured && S.down.capture && captured.isConnected ? captured : target;
       mouse('pointermove', to, p); mouse('mousemove', to, p);
@@ -236,10 +276,16 @@
       const sel = closest(target, (n) => n instanceof HTMLSelectElement);
       const go = compat ? mouse('mousedown', target, p) : true;
       S.down.compat = compat;
+      if (go && p.b === 0 && !isEditable(target)) Object.assign(S.down, { x: p.x, y: p.y, draggable: closest(target, (e) => e.getAttribute && e.getAttribute('draggable') === 'true') });
       if (go && target.isConnected) defaultDown(target, p);
       if (go && p.b === 0 && sel && !sel.disabled && !sel.multiple && sel.size <= 1) out.select = openSelect(sel);
       if (p.b === 2) Object.assign(out, contextMenu(target, p));
       return Object.assign(out, state());
+    }
+    if (p.t === 'up' && S.dnd) {
+      dndEnd(target, p);
+      S.buttons = 0; S.down = null;
+      return state();
     }
     if (p.t === 'up') {
       if (S.drag) dragTo(p);
@@ -349,16 +395,19 @@
     S.file = el;
     return { file: { multiple: el.multiple, accept: el.accept || '' } };
   }
-  function files(list) {
-    const el = S.file;
-    if (!el || !el.isConnected) return {};
+  function transfer(list) {
     const dt = new DataTransfer();
     for (const f of list) {
       const raw = atob(f.data), bytes = new Uint8Array(raw.length);
       for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
       dt.items.add(new File([bytes], f.name, { type: f.type }));
     }
-    el.files = dt.files;
+    return dt;
+  }
+  function files(list) {
+    const el = S.file;
+    if (!el || !el.isConnected) return {};
+    el.files = transfer(list).files;
     el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
     return { count: el.files.length };
@@ -500,9 +549,10 @@
 
   const CODES = { Enter: 13, Tab: 9, Escape: 27, Backspace: 8, Delete: 46, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36, End: 35, PageUp: 33, PageDown: 34, ' ': 32 };
   function keyEvent(type, p) {
-    const k = p.k.length === 1 ? p.k.toUpperCase().charCodeAt(0) : CODES[p.k] || (/^F\d+$/.test(p.k) ? 111 + +p.k.slice(1) : 0);
+    const k = type === 'keypress' ? p.x.codePointAt(0) : p.k.length === 1 ? p.k.toUpperCase().charCodeAt(0) : CODES[p.k] || (/^F\d+$/.test(p.k) ? 111 + +p.k.slice(1) : 0);
     const e = new KeyboardEvent(type, { key: p.k, code: p.c || '', bubbles: true, cancelable: true, composed: true, view: window, repeat: !!p.r, ...mods(p.m) });
     // Viele Seiten lesen noch die alten Nummern, der Konstruktor setzt sie nicht
+    if (type === 'keypress') Object.defineProperty(e, 'charCode', { get: () => k });
     for (const n of ['keyCode', 'which']) Object.defineProperty(e, n, { get: () => k });
     return (active() || document.body || document.documentElement).dispatchEvent(e);
   }
@@ -512,7 +562,9 @@
     const ok = keyEvent('keydown', p);
     if (ok) {
       const text = p.x && !(p.m & (META | CTRL)) ? p.x : null;
-      if (text) {
+      if (text && !keyEvent('keypress', p)) {
+        // Die Seite verarbeitet das Zeichen selbst
+      } else if (text) {
         if (isEditable(active())) edit('insertText', text);
         else if (text === ' ') space(p);
       } else command(p);
@@ -704,5 +756,11 @@
     },
   };
 
-  globalThis.VD = { pointer, wheel, key, state, copy, paste, selectAll, choose, files, text: (t) => { edit('insertText', t); return state(); }, size: () => [innerWidth, innerHeight] };
+  /// Hat ein eingebetteter Rahmen den Fokus, ist er zustaendig. Google Docs etwa tippt in einen unsichtbaren Rahmen.
+  const routed = (f) => (a) => {
+    const el = active(), frame = el && frameAt(el, 0, 0);
+    return frame ? { frame } : f(a);
+  };
+  const text = (t) => { edit('insertText', t); return state(); };
+  globalThis.VD = { pointer, wheel, key: routed(key), state: routed(state), copy: routed(copy), paste: routed(paste), selectAll: routed(selectAll), text: routed(text), choose: routed(choose), files: routed(files), dropFiles, size: () => [innerWidth, innerHeight] };
 })();

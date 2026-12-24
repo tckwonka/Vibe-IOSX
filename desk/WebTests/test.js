@@ -1,10 +1,11 @@
-// Prueft bridge.js in Chromium. WebKit auf dem iPhone verhaelt sich anders, dafuer gibt es die Tests im Simulator.
-const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
+// Prueft bridge.js in einem echten Browser. Das letzte Wort haben die Tests im Simulator.
+// BROWSER=webkit nimmt die Engine des iPhones (Playwright-Build fuer Linux), sonst Chromium.
+const engine = require('playwright')[process.env.BROWSER || 'chromium'], http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const web = path.join(__dirname, '..', 'Web');
 (async () => {
   const serve = (port) => http.createServer((q, s) => { s.setHeader('content-type', 'text/html'); s.end(fs.readFileSync(path.join(__dirname, q.url.startsWith('/inner') ? 'inner.html' : 'page.html'), 'utf8').replace('INNER', 'http://localhost:8792/inner')); }).listen(port);
   const servers = [serve(8791), serve(8792)];
-  const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+  const browser = await engine.launch(), page = await browser.newPage({ viewport: { width: 900, height: 600 } });
   const posts = []; page.on('console', (m) => m.text().startsWith('POST') && posts.push(JSON.parse(m.text().slice(4))));
   page.on('pageerror', (e) => { console.log('Seitenfehler', e.message); process.exitCode = 1; });
   await page.addInitScript("window.webkit={messageHandlers:{vd:{postMessage:m=>console.log('POST'+JSON.stringify(m))},vdFull:{postMessage(){}}}}");
@@ -76,6 +77,27 @@ const web = path.join(__dirname, '..', 'Web');
   await t('Shadow DOM', async () => { await click(670, 60); assert.equal(await page.evaluate(() => window.shadowHit), 1); });
   await t('Rechtsklick auf Link', async () => { const s = await call('pointer', { t: 'down', x: 20, y: 58, b: 2, n: 1, m: 0 }); assert(s.menu.link.endsWith('#ziel')); });
   await t('Befehl+Klick oeffnet neuen Tab', async () => { const s = await click(20, 58, { m: 8 }); assert(s.open.endsWith('#ziel')); assert(!page.url().includes('#')); });
+  await t('Ziehen und Ablegen', async () => {
+    await call('pointer', { t: 'down', x: 670, y: 170, b: 0, n: 1, m: 0 });
+    for (const x of [680, 720, 770, 790]) await call('pointer', { t: 'move', x, y: 180, m: 0 });
+    await call('pointer', { t: 'up', x: 790, y: 180, b: 0, n: 1, m: 0 });
+    assert.equal(await page.evaluate(() => dz.textContent), 'Fracht');
+  });
+  await t('Datei aus dem Desktop ablegen', async () => {
+    const list = [{ name: 'b.txt', type: 'text/plain', data: 'eA==' }];
+    assert((await call('dropFiles', { x: 780, y: 190, m: 0, list })).dropped); assert.equal(await page.evaluate(() => dz.textContent), 'Datei b.txt');
+    await call('dropFiles', { x: 30, y: 370, m: 0, list }); assert.equal(await page.evaluate(() => fi.files[0].name), 'b.txt');
+  });
+  await t('Tasten folgen dem Fokus in den Rahmen', async () => {
+    await call('pointer', { t: 'down', x: 340, y: 305, b: 0, n: 1, m: 0 }); await page.waitForTimeout(80);
+    const f = page.frames()[1]; await f.evaluate(() => i.focus());
+    const r = await call('key', { k: 'x', c: 'KeyX', x: 'x', m: 0 }); assert(r.frame && r.frame.id, JSON.stringify(r));
+    await f.evaluate(() => VD.key({ k: 'x', c: 'KeyX', x: 'x', m: 0 })); assert.equal(await f.evaluate(() => i.value), 'x');
+  });
+  await t('keypress wie im echten Browser', async () => {
+    await page.evaluate(() => { window.kp = []; addEventListener('keypress', (e) => kp.push(e.charCode)); });
+    await click(50, 92); await type('aß'); assert.deepEqual(await page.evaluate(() => kp), [97, 223]); assert.equal(await val('name'), 'aß');
+  });
   await t('Tabulator', async () => { await click(50, 92); await press('Tab'); assert.equal(await page.evaluate(() => document.activeElement.id), 'go'); await press('Tab', 1); assert.equal(await page.evaluate(() => document.activeElement.id), 'name'); });
   await t('Vollbild', async () => { await page.evaluate(() => para.requestFullscreen()); assert.equal(await page.evaluate(() => document.fullscreenElement.id + ' ' + para.getBoundingClientRect().width), 'para 900'); await press('Escape'); assert.equal(await page.evaluate(() => document.fullscreenElement), null); });
   await t('Emoji loeschen', async () => { await click(50, 92); await call('text', 'a😀'); await press('Backspace'); assert.equal(await val('name'), 'a'); });
