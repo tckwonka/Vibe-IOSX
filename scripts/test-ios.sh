@@ -19,7 +19,7 @@ DD="$WORK/dd"
 xc() { xcodebuild "$1" -project UTM.xcodeproj -scheme iOS -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DD" \
   -skipPackagePluginValidation -collect-test-diagnostics never PRODUCT_BUNDLE_PREFIX=com.utmapp.test ARCHS=arm64 CODE_SIGNING_ALLOWED=NO "${@:2}"; }
 xc build-for-testing > "$OUT/sim-build.log" 2>&1 || { grep -E 'error:|FAILED' "$OUT/sim-build.log" | sort -u | head -40; exit 1; }
-APP=$(find "$DD/Build/Products" -maxdepth 2 -name 'UTM*.app' | head -1)
+APP=$(find "$DD/Build/Products" -maxdepth 2 -name 'UTM.app' | head -1)
 if [ "${DIAG:-}" = true ]; then
   xcrun simctl list devices available > "$OUT/simulatoren.txt"
   OLD=$(python3 - "$OUT/simulatoren.txt" <<'PY'
@@ -28,7 +28,7 @@ runtime = ""
 for line in open(sys.argv[1]):
     if line.startswith("--"): runtime = line
     m = re.search(r"iPhone.*\(([0-9A-F-]{36})\)", line)
-    if m and "iOS 26" in runtime: print(m.group(1)); break
+    if m and "iOS 27.0" in runtime: print(m.group(1)); break
 PY
 )
   bash "$ROOT/scripts/diag-sim.sh" "$APP" "$OUT" "$UDID" $OLD

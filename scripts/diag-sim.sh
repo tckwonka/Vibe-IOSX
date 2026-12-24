@@ -10,7 +10,7 @@ for U in "$@"; do
     xcrun simctl launch --terminate-running-process --stdout="/tmp/$N.out" --stderr="/tmp/$N.err" "$U" "$ID" $A | tee /tmp/pid
     sleep 12; P=$(awk '{print $2}' /tmp/pid)
     xcrun simctl io "$U" screenshot "$OUT/diag-$U-$N.png" >/dev/null 2>&1
-    ps -p "$P" >/dev/null && sample "$P" 1 -file "$OUT/diag-$U-$N.sample.txt" >/dev/null 2>&1 || echo "$N: Prozess $P beendet"
+    ps -p "$P" >/dev/null && sample "$P" 2 -file "$OUT/diag-$U-$N.sample.txt" >/dev/null 2>&1 || echo "$N: Prozess $P beendet"
     cp "/tmp/$N.out" "$OUT/diag-$U-$N.out"; cp "/tmp/$N.err" "$OUT/diag-$U-$N.err"
   done
   xcrun simctl spawn "$U" log show --last 2m --style compact --predicate 'process == "UTM"' > "$OUT/diag-$U.log" 2>/dev/null
