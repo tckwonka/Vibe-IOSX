@@ -32,7 +32,16 @@ import WebKit
     private static func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
     private static func until(_ what: String, _ limit: Double = 8, _ info: () -> String = { "" }, _ f: () async -> Bool) async throws {
         let end = CACurrentMediaTime() + limit
-        while CACurrentMediaTime() < end { if await f() { return }; await wait(0.05) }
+        var last = CACurrentMediaTime()
+        while last < end {
+            if await f() { return }
+            await wait(0.05)
+            let now = CACurrentMediaTime(), gap = now - last
+            last = now
+            if gap > 5 { log(String(format: "INFO Pause von %.0f s beim Warten auf: %@", gap, what)) }
+        }
+        // Haelt der Rechner den Simulator an, ist die Zeit um, ohne dass die App rechnen durfte. Einmal zaehlt es noch.
+        if await f() { return }
         throw Miss(s: "Zeit abgelaufen: " + what + " " + info())
     }
     private static func same<T: Equatable>(_ a: T, _ b: T, _ what: String = "") throws { if a != b { throw Miss(s: "\(what) erwartet \(b), bekommen \(a)") } }

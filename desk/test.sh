@@ -46,9 +46,9 @@ stand() { grep -a "DESKTEST LAGE" "$OUT/selbsttest-monitor.log" | tail -1 | tr -
 selftest iphone; shot iphone internal
 xcrun simctl terminate "$UDID" $ID; sleep 2
 [ -n "$FLAGS" ] || { echo "SKIPPED Monitor und Beruehrung: nur mit Xcode 27"; exit $RC; } # aeltere Simulatoren schalten keinen Monitor
-screen power on; screen geometry 1920x1080; sleep 4
+screen power on; screen geometry 1920x1080; sleep 20 # der erste Monitor braucht im Simulator am laengsten
 selftest monitor; shot monitor external; shot monitor-iphone internal
-[[ "$(stand)" == *Monitor* ]] && echo "PASS Monitor zeigt den Desktop" || { echo "FAIL Monitor: $(stand)"; RC=1; }
+[[ "$(stand)" == *Monitor* ]] && echo "PASS Monitor zeigt den Desktop" || { [[ "$(stand)" == *"Bildschirme 1 "* ]] && echo "BLOCKED Start mit Monitor: Der Simulator meldet der App keinen" || echo "FAIL Monitor: $(stand)"; RC=1; }
 WINDOWS=$(stand | sed 's/.*Fenster \([0-9]*\).*/\1/')
 # Wartet bis zu 30 s, dass die App den gewuenschten Bildschirm und alle Fenster meldet
 warte() { for _ in $(seq 15); do sleep 2; [[ "$(stand)" == *$1*"Fenster $WINDOWS "* ]] && return 0; done; return 1; }

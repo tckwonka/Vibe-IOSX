@@ -98,10 +98,8 @@ final class PhoneController: UIViewController {
         info.numberOfLines = 0; info.textAlignment = .center; info.font = Theme.font(15); info.textColor = UIColor(white: 1, alpha: 0.55)
         info.isUserInteractionEnabled = false
         keyboardButton = button("keyboard", "Tastatur") { [weak self] in self?.toggleKeyboard() }
-        let paste = UIPasteControl(configuration: { let c = UIPasteControl.Configuration(); c.displayMode = .iconOnly; c.cornerStyle = .medium; c.baseBackgroundColor = UIColor(white: 1, alpha: 0.12); c.baseForegroundColor = .white; return c }())
-        paste.target = self; paste.accessibilityIdentifier = "Einfügen"
         pasteConfiguration = UIPasteConfiguration(forAccepting: NSString.self)
-        for v in [keyboardButton!, paste, button("iphone.and.arrow.forward", "Dateien in den Desktop holen") { Desk.shared.importFiles(to: FileStore.downloads) },
+        for v in [keyboardButton!, pasteHost, button("iphone.and.arrow.forward", "Dateien in den Desktop holen") { Desk.shared.importFiles(to: FileStore.downloads) },
                   button("photo.on.rectangle", "Fotos in den Desktop holen") { Desk.shared.importPhotos(to: FileStore.downloads) },
                   button("hand.tap", "Webseite hier bedienen") { if let b = Desk.shared.desktop.front as? BrowserContent, let s = b.surface { Desk.shared.lendToPhone(s) } else { Desk.shared.desktop.say("Öffne zuerst eine Webseite.") } }] { bar.addArrangedSubview(v) }
         func k(_ t: String, _ s: KeyStroke) -> UIButton { button(nil, t) { Desk.shared.desktop.key(s) } }
@@ -128,7 +126,17 @@ final class PhoneController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated); takeKeyboard()
         // Erst jetzt gehoert die Ansicht zu einer Szene. Frueher angemeldet bleibt ein schon angesteckter Monitor unbemerkt
-        if !isMonitorRegistered { isMonitorRegistered = true; registerMonitor() }
+        if !isMonitorRegistered { isMonitorRegistered = true; registerMonitor(); DispatchQueue.main.async { [weak self] in self?.addPasteControl() } }
+    }
+    private let pasteHost = UIView()
+    /// Apples Einfuegen-Knopf fragt beim Aufbau einen Systemdienst und haelt so lange alles an. Darum kommt er erst nach dem ersten Bild.
+    private func addPasteControl() {
+        let c = UIPasteControl.Configuration()
+        c.displayMode = .iconOnly; c.cornerStyle = .capsule; c.baseBackgroundColor = UIColor(rgb: 0x2C2E30); c.baseForegroundColor = .white
+        let p = UIPasteControl(configuration: c)
+        p.target = self; p.accessibilityIdentifier = "Einfügen"
+        p.frame = pasteHost.bounds; p.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        pasteHost.addSubview(p)
     }
     private var isMonitorRegistered = false
 

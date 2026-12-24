@@ -376,12 +376,13 @@
       const x = dx && /auto|scroll|overlay/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1;
       if (!x && !y && !(e instanceof HTMLTextAreaElement)) continue;
       const [t, l] = [e.scrollTop, e.scrollLeft];
-      e.scrollBy({ left: dx, top: dy, behavior: 'instant' });
+      // Feste Ziele statt scrollBy: Unter iOS 26.5 landete ein relativer Schritt doppelt so weit
+      e.scrollTo({ left: l + dx, top: t + dy, behavior: 'instant' });
       if (e.scrollTop !== t || e.scrollLeft !== l) return true;
       if (y && s.overscrollBehaviorY !== 'auto' && s.overscrollBehaviorY) return true;
     }
     const [t, l] = [root.scrollTop, root.scrollLeft];
-    window.scrollBy({ left: dx, top: dy, behavior: 'instant' });
+    window.scrollTo({ left: l + dx, top: t + dy, behavior: 'instant' });
     return root.scrollTop !== t || root.scrollLeft !== l;
   }
 
