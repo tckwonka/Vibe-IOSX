@@ -24,6 +24,8 @@ jobs:
           # Die Bausteine des Interpreters brauchen beim Uebersetzen mehr Speicher, als der Runner hat
           sudo fallocate -l 12G /mnt/pdswap 2>/dev/null || sudo dd if=/dev/zero of=/mnt/pdswap bs=1M count=12288 status=none
           sudo chmod 600 /mnt/pdswap && sudo mkswap -q /mnt/pdswap && sudo swapon /mnt/pdswap; free -h
+          # systemd-oomd beendet sonst den ganzen Schritt (Exit 143), sobald viel ausgelagert wird
+          sudo systemctl stop systemd-oomd.socket systemd-oomd.service 2>/dev/null || true
           lscpu | grep -E "Model name|^CPU\(s\)"
       - name: QEMU bauen
         run: |
@@ -33,6 +35,8 @@ jobs:
           tar -xJf q.tar.xz && mkdir build && cd build
           ../qemu-10.0.12-utm/configure --target-list=aarch64-softmmu --cc=clang --cxx=clang++ --disable-docs --disable-guest-agent --disable-werror --disable-debug-info --enable-slirp ${{ matrix.engine == 'tcti' && '--enable-tcg-threaded-interpreter' || '' }} > configure.log 2>&1 || { tail -40 configure.log; exit 1; }
           grep -i "TCG backend\|TCG interp" configure.log || true
+          (while sleep 60; do echo "$(date +%T) $(tail -c 120 ninja.log | tr '\r\n' '  ') | $(free -m | awk '/Mem|Swap/{printf "%s %s/%s ", $1,$3,$2}') | $(ps -eo rss,etimes,args --sort=-rss | awk 'NR==2{print $1, $2, $NF}')"; done) & MON=$!
+          trap 'kill $MON' EXIT
           ninja -j2 qemu-system-aarch64 qemu-img > ninja.log 2>&1 || { tail -40 ninja.log; exit 1; }
           mkdir -p ../fw && bunzip2 -c ../qemu-10.0.12-utm/pc-bios/edk2-arm-vars.fd.bz2 > ../fw/edk2-arm-vars.fd
           python3 - "$GITHUB_WORKSPACE/ios/upstream.json" ../fw <<'PY'

@@ -26,7 +26,7 @@ GERMAN = {"y": ("", "z"), "z": ("", "y"), "ß": ("", "minus"), "ü": ("", "brack
           "!": ("shift", "1"), '"': ("shift", "2"), "$": ("shift", "4"), "%": ("shift", "5"), "&": ("shift", "6"), "/": ("shift", "7"),
           "(": ("shift", "8"), ")": ("shift", "9"), "=": ("shift", "0"), "?": ("shift", "minus"), "*": ("shift", "bracket_right"),
           "'": ("shift", "backslash"), ";": ("shift", "comma"), ":": ("shift", "dot"), "_": ("shift", "slash"),
-          "@": ("alt", "l"), "|": ("alt", "7")}
+          "@": ("alt_r", "l"), "|": ("alt_r", "7")}
 
 
 def text(g, s, german=False):
