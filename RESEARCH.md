@@ -31,7 +31,7 @@ Jeder Eintrag trennt Upstream-Angabe, eigenen Test und Annahme.
 
 ## 24.12.2026 · Sauberes Herunterfahren
 
-- Ursache des FAIL oben: `shutdown` meldet sich ab, bevor der Gast fertig ist; der Test hat zu früh und am falschen Zeichen gemessen. Jetzt zählt: QEMU beendet sich selbst (Exit 0) und der ext4-Superblock ist sauber (state=1, Journal geschlossen).
+- Ursache des FAIL oben: PureDarwins `shutdown` kennt nur `-h`, `-P` und `-r`, kein `now`. `shutdown -h` funktioniert. Jetzt zählt: QEMU beendet sich selbst (Exit 0) und der ext4-Superblock ist sauber (state=1, Journal geschlossen).
 - Eigener Test: PASS mit 4 CPUs/2 GB und 2 CPUs/1 GB, beide Starts.
 
 ## 24.12.2026 · Anzeige: Firmware und Grafikgerät
