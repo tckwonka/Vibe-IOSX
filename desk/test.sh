@@ -12,6 +12,7 @@ xcodebuild -project VibeDesk.xcodeproj -scheme VibeDesk -configuration Release -
   || { errors "$OUT/ipa-build.log"; exit 1; }
 grep -hE 'warning:.*(nearly matches|deprecated)' "$OUT/ipa-build.log" | sort -u | head -20
 rm -rf "$OUT/Payload"; mkdir "$OUT/Payload"; cp -R "$DD/Build/Products/Release-iphoneos/VibeDesk.app" "$OUT/Payload/"
+codesign --force --sign - --timestamp=none "$OUT/Payload/VibeDesk.app" || exit 1 # ohne Zertifikat, SideStore unterschreibt neu
 (cd "$OUT" && zip -qry VibeDesk.ipa Payload && rm -rf Payload)
 python3 check_ipa.py "$OUT/VibeDesk.ipa" --out "$OUT/build.json" || exit 1
 UDID=$(xcrun simctl list devices available -j | python3 -c '
