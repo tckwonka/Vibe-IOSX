@@ -28,6 +28,8 @@ Mit kostenloser Apple-ID muss die App alle 7 Tage in SideStore erneuert werden, 
 
 @ liegt auf der rechten Wahltaste + L, wie am Mac. Mit einem Monitor an USB-C zeigt der Monitor den Gast und das iPhone wird Trackpad und Tastatur.
 
+**Dateien und Text austauschen** (am PC geprüft, in der App noch nicht): In der Startansicht „Kopplungsbefehl kopieren“, in PureDarwin ein Terminal öffnen, über der Bildschirmtastatur auf Einfügen tippen und bestätigen. In einem neuen Terminal zeigt `iphone` die Befehle: `iphone senden`, `iphone holen`, `iphone text`. Die Dateien liegen in „Dateien“ im Ordner „Austausch“ der App. Die App muss dafür offen sein.
+
 Die Prüfliste für das echte iPhone steht in [GERAETETEST.md](GERAETETEST.md).
 
 ## Zurück zum Anfang

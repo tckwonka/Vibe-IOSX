@@ -34,7 +34,7 @@ def add(neighbour, name, relpath, phase, targets, filetype, pick=0):
 D = "Platform/iOS/PureDarwin"
 if "PureDarwinGuest.swift" not in s:
     # UTMExternalSceneDelegate.swift steht in den Targets iOS, iOS-SE und iOS-Remote (in dieser Reihenfolge)
-    for f in ("ExternalDisplayDeck", "PureDarwinGuest", "PureDarwinHomeView"):
+    for f in ("ExternalDisplayDeck", "PureDarwinExchange", "PureDarwinGuest", "PureDarwinHomeView"):
         add("UTMExternalSceneDelegate.swift", f + ".swift", f"{D}/{f}.swift", "Sources", (0, 1), "sourcecode.swift")
     # qemu liegt in den Ressourcen von iOS, macOS und SE; nur die iOS-Phasen verwenden
     res = [m.group(1) for m in re.finditer(r"\t\t\t\t(\w{24}) /\* qemu in Resources \*/,", s)]

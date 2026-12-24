@@ -16,6 +16,7 @@ struct PureDarwinHomeView: View {
     @State private var isInstalled = false
     @State private var source: URL?
     @AppStorage("PDKeyboard") private var keyboard = "de"
+    @ObservedObject private var exchange = PureDarwinExchangeModel.shared
 
     private var installer: PureDarwinInstaller {
         PureDarwinInstaller(documents: UTMData.defaultStorageUrl, resources: Bundle.main.resourceURL!)
@@ -95,6 +96,15 @@ struct PureDarwinHomeView: View {
                 } footer: {
                     Text("Muss zur Einstellung im PureDarwin-Desktop passen. Das @ liegt auf der rechten Wahltaste + L.")
                 }
+                Section("Dateien und Text austauschen") {
+                    Button { exchange.copySetup() } label: { Label("Kopplungsbefehl kopieren", systemImage: "link") }
+                        .accessibilityIdentifier("pd.pair")
+                    Text("Einmal nötig: PureDarwin starten, dort ein Terminal öffnen, über der Bildschirmtastatur auf Einfügen tippen und mit der Eingabetaste bestätigen. Danach zeigt der Befehl „iphone“ im Terminal, was möglich ist. Die Dateien liegen in „Dateien“ im Ordner „Austausch“ dieser App.")
+                        .font(.footnote).foregroundColor(.secondary)
+                    if !exchange.isRunning {
+                        Label("Der Austausch ist gerade nicht erreichbar.", systemImage: "exclamationmark.triangle").accessibilityIdentifier("pd.exchange.off")
+                    }
+                }
                 Section {
                     if isInstalled {
                         Button("Auf Auslieferungszustand zurücksetzen", role: .destructive) { isResetShown = true }
@@ -129,7 +139,7 @@ struct PureDarwinHomeView: View {
         .confirmationDialog("Alle Dateien und Einstellungen in PureDarwin werden gelöscht. Das lässt sich nicht rückgängig machen.", isPresented: $isResetShown, titleVisibility: .visible) {
             Button("Zurücksetzen", role: .destructive) { reset() }
         }
-        .task { await refresh() }
+        .task { exchange.activate(); await refresh() }
     }
 
     private func refresh() async {
@@ -186,9 +196,53 @@ struct PureDarwinHomeView: View {
             }
             try installer.resetSession(profiles: profiles)
             guest?.registryEntry?.isSuspended = false  // der gespeicherte Zustand gehoerte zur alten Sitzung
+            exchange.renewToken()  // die Kopplung gehoerte zur alten Sitzung
             message = "PureDarwin ist zurückgesetzt."
         } catch {
             message = error.localizedDescription
         }
+    }
+}
+
+/// Haelt den Austausch-Dienst am Laufen, solange die App im Vordergrund ist.
+@MainActor
+final class PureDarwinExchangeModel: ObservableObject {
+    static let shared = PureDarwinExchangeModel()
+    @Published private(set) var isRunning = true
+    private var service: PureDarwinExchange?
+    private var observer: NSObjectProtocol?
+
+    private var token: String {
+        if let saved = UserDefaults.standard.string(forKey: "PDExchangeToken") { return saved }
+        let new = PureDarwinExchange.newToken()
+        UserDefaults.standard.set(new, forKey: "PDExchangeToken")
+        return new
+    }
+
+    func activate() {
+        guard observer == nil else { return }
+        restart()
+        observer = NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.restart() }
+        }
+    }
+
+    func renewToken() {
+        UserDefaults.standard.removeObject(forKey: "PDExchangeToken")
+        restart()
+    }
+
+    func copySetup() {
+        UIPasteboard.general.string = PureDarwinExchange.setupCommand(token: token)
+    }
+
+    private func restart() {
+        service?.stop()
+        let folder = UTMData.defaultStorageUrl.appendingPathComponent(PureDarwinExchange.folderName, isDirectory: true)
+        let service = PureDarwinExchange(folder: folder, token: token) { text in
+            DispatchQueue.main.async { UIPasteboard.general.string = text }
+        }
+        isRunning = service.start()
+        self.service = service
     }
 }

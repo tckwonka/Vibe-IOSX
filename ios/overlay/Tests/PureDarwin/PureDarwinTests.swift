@@ -201,4 +201,21 @@ final class PureDarwinTests: XCTestCase {
         UserDefaults.standard.set(false, forKey: "PDGermanGuest")
         XCTAssertEqual(typed("z"), [0x2C, -0x2C])
     }
+
+    /// Der Dienst selbst wird am PC gegen den Gast geprueft (scripts/exchange_test.py), hier Start und eine echte Anfrage in der App.
+    func testExchangeServesFiles() async throws {
+        let folder = documents.appendingPathComponent("Austausch", isDirectory: true)
+        let exchange = PureDarwinExchange(folder: folder, token: "abc") { _ in }
+        defer { exchange.stop() }
+        XCTAssertTrue(exchange.start(port: 48721))
+        XCTAssertTrue(exchange.start(port: 48721), "Neustart nach dem Hintergrund")
+        try Data("hallo".utf8).write(to: folder.appendingPathComponent("a.txt"))
+        let config = URLSessionConfiguration.ephemeral
+        let session = URLSession(configuration: config)
+        let (list, _) = try await session.data(from: URL(string: "http://127.0.0.1:48721/abc/list")!)
+        XCTAssertEqual(String(decoding: list, as: UTF8.self), "a.txt\n")
+        let (_, refused) = try await session.data(from: URL(string: "http://127.0.0.1:48721/falsch/list")!)
+        XCTAssertEqual((refused as? HTTPURLResponse)?.statusCode, 403)
+        XCTAssertNil(PureDarwinExchange.safeName("../a.txt"))
+    }
 }
