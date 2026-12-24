@@ -39,6 +39,9 @@ PY
 fi
 RC=0
 ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
+# App einmal vorab starten: der erste Start auf einem frischen Simulator dauert auf dem Runner laenger, als XCTest wartet
+xcrun simctl boot "$UDID" 2>/dev/null; xcrun simctl bootstatus "$UDID" >/dev/null; xcrun simctl install "$UDID" "$APP"
+xcrun simctl launch "$UDID" "$ID" >/dev/null 2>&1; sleep 60; xcrun simctl terminate "$UDID" "$ID" 2>/dev/null
 # Erst die Oberflaeche, dann die Einzeltests: diese starten die App ohne Fenster, und iOS merkt sich diese leere Szene
 xc test-without-building -resultBundlePath "$OUT/ui.xcresult" -only-testing:UTMUITests-iOS/PureDarwinUITests/testHomeScreenAndAdvancedSettings \
   > "$OUT/sim-ui.log" 2>&1 || RC=1
@@ -91,7 +94,7 @@ for r in ui unit guest resume; do
   [ -d "$OUT/$r.xcresult" ] || continue
   xcrun xcresulttool export attachments --path "$OUT/$r.xcresult" --output-path "$OUT/$r-bilder" >/dev/null 2>&1
   xcrun xcresulttool get test-results summary --path "$OUT/$r.xcresult" > "$OUT/$r-summary.json" 2>/dev/null
-  tar -czf "$OUT/$r.xcresult.tgz" -C "$OUT" "$r.xcresult"; rm -rf "$OUT/$r.xcresult"
+  rm -rf "$OUT/$r.xcresult"
 done
 if [ -n "$GUEST" ]; then
   # Text im letzten Bild vor und nach dem Tippen: Eingabezeile da, Befehl und Antwort erst danach, kein Neustart
@@ -113,6 +116,12 @@ PY
     echo "PASS Bildschirmtastatur: der Gast beantwortet den getippten Befehl id"
   else
     echo "FAIL Bildschirmtastatur: keine Antwort auf id im Bild"; tail -5 "$OUT/text-nachher.txt"; RC=1
+  fi
+  # Das Konsolen-Image hat weder curl noch Netz: hier zaehlt, dass der Kopplungsbefehl Zeichen fuer Zeichen ankommt
+  if tr -d '\n' < "$OUT/text-nachher.txt" | grep -qE "curl -s http.{1,4}10.0.2.2.48620.{20,60}setup .{1,2} ?sh" && grep -qE "not found.? ?curl" "$OUT/text-nachher.txt"; then
+    echo "PASS Einfuegen: der Kopplungsbefehl kommt im Gast an und wird ausgefuehrt"
+  else
+    echo "FAIL Einfuegen: Kopplungsbefehl fehlt oder ist veraendert"; tail -8 "$OUT/text-nachher.txt"; RC=1
   fi
   # Nach dem Fortsetzen steht die alte Ausgabe noch da; ein Neustart haette sie geloescht
   tesseract "$RESUMED" "$OUT/text-fortgesetzt" --psm 6 2>/dev/null

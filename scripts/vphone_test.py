@@ -78,7 +78,14 @@ class Run:
     def reachable(self):
         try:
             self.v.http("GET", "/v1/health", timeout=10)
-            self.v.rpc("screen.unlock")
+            for left in range(8, -1, -1):  # kurz nach dem Hochfahren laesst sich der Sperrbildschirm noch nicht oeffnen
+                try:
+                    self.v.rpc("screen.unlock")
+                    return
+                except RuntimeError:
+                    if not left:
+                        raise
+                    time.sleep(10)
         except (OSError, RuntimeError) as e:
             raise Blocked(f"Telefon auf Port {self.a.port} nicht erreichbar: {e}")
 

@@ -54,6 +54,11 @@ final class PureDarwinUITests: XCTestCase {
         }
         let start = element("pd.start", timeout: 180)
         snapshot("installed")
+        // Kopplungsbefehl in die Zwischenablage, er wird unten im Gast eingefuegt
+        let pair = app.buttons.matching(identifier: "pd.pair").firstMatch
+        for _ in 1...4 where !(pair.exists && pair.isHittable) { app.swipeUp() }
+        pair.tap()
+        for _ in 1...4 where !start.isHittable { app.swipeDown() }
         start.tap()
         var shown = 0, last = 0, same = 0
         for i in 1...90 {
@@ -74,7 +79,13 @@ final class PureDarwinUITests: XCTestCase {
         // Bildschirmtastatur der App: der Befehl und seine Ausgabe muessen auf dem Bild des Gasts erscheinen
         let keyboard = app.buttons.matching(NSPredicate(format: "label IN %@", ["Keyboard", "Tastatur"])).firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), "Tastaturknopf fehlt")
-        keyboard.tap()
+        // Auf einem ausgelasteten Rechner wird aus dem Tippen ein langes Druecken, das oeffnet das Menue der Tastenkuerzel
+        for _ in 1...3 {
+            keyboard.tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 10) { break }
+            let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["Close", "Schließen"])).firstMatch
+            if close.exists { close.tap(); sleep(2) }
+        }
         // Einfuehrung der iOS-Tastatur auf frischen Simulatoren
         let intro = app.buttons.matching(NSPredicate(format: "label IN %@", ["Continue", "Fortfahren", "Weiter"])).firstMatch
         if intro.waitForExistence(timeout: 5) { intro.tap() }
@@ -89,6 +100,12 @@ final class PureDarwinUITests: XCTestCase {
         app.keyboards.buttons["Return"].firstMatch.tap()
         sleep(40)  // ohne JIT dauert schon ein Programmstart mehrere Sekunden
         XCTAssertNotEqual(guestPixels(), before, "Eingabe veraendert das Bild nicht")
+        let paste = app.buttons.matching(NSPredicate(format: "label IN %@", ["Paste", "Einfügen", "Einsetzen"])).firstMatch
+        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Knopf zum Einfuegen fehlt")
+        paste.tap()
+        sleep(15)
+        app.keyboards.buttons["Return"].firstMatch.tap()
+        sleep(15)
         // Ohne Tastatur ist die ganze Konsole zu sehen. Den Text darauf prueft scripts/test-ios.sh,
         // denn ein geaendertes Bild allein koennte auch ein Neustart des Gasts sein.
         keyboard.tap()
