@@ -52,6 +52,19 @@ if [ -n "$GUEST" ]; then
   xc test-without-building -resultBundlePath "$OUT/guest.xcresult" -only-testing:UTMUITests-iOS/PureDarwinUITests/testGuestBoots \
     > "$OUT/sim-guest.log" 2>&1 || RC=1
   xcrun simctl terminate "$UDID" "$ID"; sleep 3
+  SYNC=/tmp/pd-monitor; rm -rf $SYNC; mkdir -p $SYNC "$OUT/monitor"
+  ( # Monitor: der Simulator schaltet einen zweiten Bildschirm ein und aus wie beim An- und Abstecken
+    for _ in $(seq 120); do [ -f $SYNC/bereit ] && break; sleep 5; done
+    [ -f $SYNC/bereit ] || exit
+    screen() { xcrun simctl io "$UDID" screenConfig --display=external "$@"; }
+    for i in 1 2 3 4 5; do
+      screen power on; screen geometry 1920x1080; sleep 12
+      xcrun simctl io "$UDID" screenshot --display=external "$OUT/monitor/extern-$i.png"
+      xcrun simctl io "$UDID" screenshot --display=internal "$OUT/monitor/iphone-$i.png"
+      screen power off; sleep 6
+      xcrun simctl io "$UDID" screenshot --display=internal "$OUT/monitor/ohne-$i.png"
+    done
+    touch $SYNC/fertig ) > "$OUT/monitor.log" 2>&1 &
   xc test-without-building -resultBundlePath "$OUT/resume.xcresult" -only-testing:UTMUITests-iOS/PureDarwinUITests/testGuestResumes \
     > "$OUT/sim-resume.log" 2>&1 || RC=1
   DOCS="$(xcrun simctl get_app_container "$UDID" "$ID" data)/Documents"
@@ -91,6 +104,14 @@ PY
   else
     echo "FAIL Fortsetzen: alte Ausgabe fehlt im Bild"; RC=1
   fi
+  # Angesteckt: Gast auf dem Monitor, nicht auf dem iPhone. Abgesteckt: dieselbe Sitzung wieder auf dem iPhone
+  GOOD=0; reads() { tesseract "$OUT/monitor/$1.png" - --psm 6 2>/dev/null | grep -qE "$ANSWER"; }
+  for i in 1 2 3 4 5; do
+    E=nein; P=nein; O=nein; reads extern-$i && E=ja; reads iphone-$i && P=ja; reads ohne-$i && O=ja
+    echo "Wechsel $i: Gast auf dem Monitor $E, dabei auf dem iPhone $P, nach dem Abstecken auf dem iPhone $O"
+    [ $E$P$O = janeinja ] && GOOD=$((GOOD+1))
+  done
+  if [ $GOOD = 5 ]; then echo "PASS Monitor: fuenf Wechsel ohne Sitzungsverlust"; else echo "FAIL Monitor: $GOOD von 5 Wechseln"; RC=1; fi
 fi
 grep -hE "Test Case .*(passed|failed|skipped)|error:" "$OUT"/sim-*.log | sort -u | tail -80
 exit $RC

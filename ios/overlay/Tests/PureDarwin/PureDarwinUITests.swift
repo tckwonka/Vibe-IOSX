@@ -107,6 +107,17 @@ final class PureDarwinUITests: XCTestCase {
         sleep(30)
         snapshot("fortgesetzt")
         XCTAssertGreaterThan(guestPixels(), 20_000, "Nach dem Fortsetzen fehlt das Bild")
+
+        // scripts/test-ios.sh steckt jetzt fuenfmal einen Monitor an und ab; die App muss dabei weiterlaufen
+        let sync = URL(fileURLWithPath: "/tmp/pd-monitor")
+        guard FileManager.default.fileExists(atPath: sync.path) else { return }
+        try Data().write(to: sync.appendingPathComponent("bereit"))
+        for _ in 1...80 where !FileManager.default.fileExists(atPath: sync.appendingPathComponent("fertig").path) {
+            sleep(5)
+            XCTAssertEqual(app.state, .runningForeground)
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sync.appendingPathComponent("fertig").path), "Monitorwechsel nicht beendet")
+        snapshot("nach-monitor")
     }
 
     /// Helle Bildpunkte im mittleren Teil des Bildschirms (ohne Werkzeugleiste und Tastatur).
