@@ -44,6 +44,8 @@ Kein macOS und kein Nachbau davon. Andere iPhone-Apps kann iOS in den Fenstern n
 
 **Neues Programm:** eine Unterklasse von `DeskContent` und ein Eintrag in `DeskApp`. So lässt sich später auch PureDarwin als Fenster einbinden.
 
+Installieren und auf dem iPhone prüfen: [GERAETETEST.md](GERAETETEST.md)
+
 ## Bauen und testen
 
 | Zweck | Befehl |
