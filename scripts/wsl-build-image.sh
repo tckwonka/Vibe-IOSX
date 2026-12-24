@@ -3,7 +3,7 @@
 # Aufruf: wsl-build-image.sh <flake-ziel> <zielordner>
 set -euo pipefail
 T=$1; OUT=$2; cd /root/PureDarwin
-nix build ".#$T" -o "/root/result-$T" --max-jobs 6 --cores 4 --keep-going --print-build-logs
+nix build ".#$T" -o "/root/result-$T" --max-jobs 6 --cores 4 --keep-going
 IMG=$(find -L "/root/result-$T" -name '*.img' | head -1); [ -f "$IMG" ]
 mkdir -p "$OUT"; N=$(basename "$IMG")
 cp --sparse=always "$IMG" "$OUT/$N"; chmod u+w "$OUT/$N"

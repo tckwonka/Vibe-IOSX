@@ -5,7 +5,7 @@ Startet eine beschreibbare Overlay-Kopie, prueft eine berechnete Shell-Antwort,
 schreibt eine Datei, faehrt herunter, startet dieselbe Kopie neu und prueft die Datei.
 Exitcode 0 nur, wenn alle Pflichtpruefungen PASS sind.
 """
-import argparse, hashlib, json, os, random, re, shutil, socket, subprocess, sys, time
+import argparse, hashlib, json, os, random, re, shutil, socket, struct, subprocess, sys, time
 from pathlib import Path
 
 ANSI = re.compile(rb"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\x1b[=>]|\r")
@@ -32,6 +32,7 @@ def connect(port, proc, timeout=20):
 class Guest:
     def __init__(self, a, disk, vars_fd, out, tag):
         self.log = open(out / f"serial-{tag}.log", "wb")
+        self.times = open(out / f"zeiten-{tag}.log", "wb")
         sp, qp = free_port(), free_port()
         serial = f"tcp:127.0.0.1:{sp},server=on,wait=on"
         qmp = f"tcp:127.0.0.1:{qp},server=on,wait=off"
@@ -99,6 +100,8 @@ class Guest:
             d = b""
         if d:
             self.log.write(d)
+            self.times.write(b"[%7.2f] " % (time.time() - self.start) + d.replace(b"\n", b"\n[%7.2f] " % (time.time() - self.start)))
+            self.times.flush()
             self.log.flush()
             self.buf = ANSI.sub(b"", self.buf + d)
         else:
@@ -146,20 +149,37 @@ class Guest:
         return "return" in self.qmp("screendump", filename=str(path), format="png")
 
     def halt(self, wait=30):
-        """PureDarwins shutdown kennt nur -h/-P/-r, kein "now". Sauber heisst: / ausgehaengt und QEMU Exit 0."""
-        self.buf = b""
+        """PureDarwins shutdown kennt nur -h/-P/-r, kein "now". Danach muss QEMU selbst enden."""
         self.send("shutdown -h")
         end = time.time() + wait
         while time.time() < end and self.proc.poll() is None:
             self.pump()
         for _ in range(5):
             self.pump()
-        clean = b"vfs_unmountall(system) end" in self.buf
         rc = self.proc.poll()
         if rc is None:
             self.proc.kill()
             self.proc.wait()
-        return clean and rc == 0, f"ausgehaengt={clean}, QEMU-Exit={rc}"
+        return rc
+
+
+def root_clean(qemu_img, disk, tmp):
+    """Liest den ext4-Superblock der Root-Partition: sauber ausgehaengt und kein offenes Journal?"""
+    def read(sector, count):
+        subprocess.run([qemu_img, "dd", "-f", "qcow2", "-O", "raw", f"if={disk}", f"of={tmp}", "bs=512",
+                        f"skip={sector}", f"count={sector + count}"], check=True, capture_output=True)
+        data = tmp.read_bytes()
+        tmp.unlink()
+        return data
+    gpt = read(1, 40)
+    for i in range(512, 512 + 128 * 16, 128):
+        lba = struct.unpack("<Q", gpt[i + 32:i + 40])[0]
+        if lba:
+            sb = read(lba + 2, 2)
+            if len(sb) >= 100 and sb[56:58] == b"\x53\xef":
+                state, incompat = struct.unpack("<H", sb[58:60])[0], struct.unpack("<I", sb[96:100])[0]
+                return state == 1 and not incompat & 4, f"ext4 state={state} journal_offen={bool(incompat & 4)}"
+    return False, "keine ext4-Partition gefunden"
 
 
 def sha256(p):
@@ -210,6 +230,11 @@ def main():
         subprocess.run([a.qemu_img, "create", "-q", "-f", "qcow2", "-F", "raw", "-b", str(image), str(disk)], check=True)
         shutil.copyfile(a.vars, vfd)
         ver = subprocess.run([a.qemu, "--version"], capture_output=True, text=True).stdout.splitlines()[0]
+
+        def shutdown(name):
+            rc = g.halt()
+            clean, detail = root_clean(a.qemu_img, disk, out / "sb.tmp")
+            rec(name, rc == 0 and clean, f"QEMU-Exit={rc}, {detail}")
         token = f"{random.randrange(16**12):012x}"
 
         g = Guest(a, disk, vfd, out, "boot1")
@@ -223,13 +248,13 @@ def main():
         g.screenshot(out / "boot1.png")
         t, rc = g.run(f"mkdir -p /var/root; echo {token} > /var/root/pdphone-test && sync && cat /var/root/pdphone-test")
         rec("file_write", rc == 0, f"exit {rc}")
-        rec("shutdown1", *g.halt())
+        shutdown("shutdown1")
 
         g = Guest(a, disk, vfd, out, "boot2")
         rec("boot2_shell", True, f"{g.wait_shell(a.boot_timeout)} s")
         t, rc = g.run("cat /var/root/pdphone-test")
         rec("file_persists", rc == 0 and token in t, f"exit {rc}")
-        rec("shutdown2", *g.halt())
+        shutdown("shutdown2")
     except Exception as e:
         nxt = next((n for n in names if n not in res), "unexpected")
         rec(nxt, False, f"{type(e).__name__}: {e}")
