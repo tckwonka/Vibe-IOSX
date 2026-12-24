@@ -147,7 +147,7 @@ Kleines RELEASE-Image, `guest_test.py --bench`. „fork_50“ sind 50 Programmst
 
 - Lauf [51588525983](https://github.com/tckwonka/Vibe-IOSX/actions/runs/51588525983), Commit 67f6836, zweiter Anlauf (der erste bekam keinen Mac). Simulator, kein echtes iPhone.
 - iPhone 18 Pro mit iOS 27.2: Bedientests 30 von 30 ohne Monitor und 30 von 30 mit Monitor, Berührung und Bildschirmtastatur bestanden, acht echte Seiten in 1920 Breite geladen.
-- Start mit angestecktem Monitor bestanden. Wechsel 5 von 5 nach 3, 4, 3, 153 und 3 s. Die Ursache der 153 s ist nicht geklärt. Im selben Lauf pausierte ein anderer Test 142 s, das spricht für einen angehaltenen Simulator, belegt es aber nicht. Auf dem Gerät nachmessen.
+- Start mit angestecktem Monitor bestanden. Wechsel 5 von 5 nach 3, 4, 3, 153 und 3 s. Die 153 s kamen vom Runner: Die Warteschleife in `desk/test.sh` liest nur eine Protokolldatei und macht höchstens 15 Pausen zu 2 s, sie wäre sonst nach rund 30 s fertig gewesen. Der ganze Mac stand also zeitweise. Dazu passt die Pause von 142 s in einem anderen Test desselben Laufs. Wie schnell die App in diesem Wechsel war, ist damit nicht gemessen. Auf dem Gerät nachmessen.
 - iPhone 17 Pro Max mit iOS 26.5: 30 von 30, kein Stillstand mehr beim Start, Mausrad richtig. Monitor dort nicht geprüft (braucht Xcode 27).
 - Tempo am Monitor: Zeiger Median 1,1 ms, Taste Median 5,8 ms, 95 % unter 10,5 ms.
 - IPA aus dem Job `xcode-27`: SHA-256 `3643fc3aba5c108066590c4b749b166bf444b860c7b3a257f7119f77616260d2`.
