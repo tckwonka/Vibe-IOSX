@@ -199,6 +199,10 @@ import WebKit
             guard let t = all.first(where: { $0.pathExtension == "txt" }) else { throw Miss(s: "leeres Archiv") }
             try same(try Data(contentsOf: t), try Data(contentsOf: moved), "Inhalt")
         }
+        await check("Dateien: im Ordner suchen") {
+            guard let f = d.contents(FilesContent.self).last else { throw Miss(s: "Dateien fehlt") }
+            d.raise(f.windowID); key("f", .command); type("test ä 2"); try await until("Treffer") { find("Test ä 2.txt  ·  Ordner A", in: f) != nil }; key("Escape")
+        }
         await check("Suche: Programm starten und rechnen") {
             d.toggleLauncher(); type("rech"); key("Enter"); try same(d.front is CalculatorContent, true, "Rechner vorn")
             type("3,5*2"); key("Enter"); key("c", .command); try same(UIPasteboard.general.string, "7", "Ergebnis"); key("Escape")

@@ -102,6 +102,9 @@ final class FilesContent: DeskContent {
     private var dir: URL, history: [URL] = [], items: [FileStore.Item] = []
     private var sort: (key: Int, up: Bool) = (0, true)
     private let pick: String?
+    /// Suche in diesem Ordner und allen darunter. `found` ist der einmal eingelesene Bestand.
+    private let search = DeskText(singleLine: true, hint: "In diesem Ordner suchen")
+    private var isSearching = false, found: [FileStore.Item] = []
     var onPick: (([URL]) -> Void)?
 
     init(_ p: [String: String]) {
@@ -112,6 +115,7 @@ final class FilesContent: DeskContent {
         back = DeskButton(symbol: "chevron.left", name: "Zurück") { [weak self] in guard let self, let u = self.history.popLast() else { return }; self.dir = u; self.reload() }
         up = DeskButton(symbol: "arrow.up", name: "Übergeordneter Ordner") { [weak self] in self?.goUp() }
         tools = UIStackView(row: [
+            DeskButton(symbol: "magnifyingglass", name: "Dateien suchen") { [weak self] in self?.setSearching(!(self?.isSearching ?? true)) },
             DeskButton(symbol: "folder.badge.plus", name: "Neuer Ordner") { [weak self] in self?.newFolder() },
             DeskButton(symbol: "iphone.and.arrow.forward", name: "Vom iPhone holen") { [weak self] in self?.importMenu() },
             DeskButton(symbol: "square.and.arrow.up", name: "An iPhone-App senden") { [weak self] in self?.share() },
@@ -121,7 +125,8 @@ final class FilesContent: DeskContent {
         path.font = Theme.font(13, .semibold); path.textColor = Theme.text; path.lineBreakMode = .byTruncatingHead
         empty.font = Theme.font(13); empty.textColor = Theme.dim; empty.textAlignment = .center; empty.numberOfLines = 0
         for v in [side0, side, empty, list, bar] { addSubview(v) }
-        for v in [back!, up!, path, tools!] { bar.addSubview(v) }
+        search.isHidden = true; search.onChange = { [weak self] in self?.reload() }
+        for v in [back!, up!, path, search, tools!] { bar.addSubview(v) }
         if pick != nil {
             let b = DeskButton(title: "Auswählen") { [weak self] in self?.choose() }
             b.isProminent = true; pickButton = b; bar.addSubview(b); tools.isHidden = true
@@ -148,10 +153,11 @@ final class FilesContent: DeskContent {
         let s: CGFloat = bounds.width > 520 ? 176 : 0, h: CGFloat = 40
         bar.frame = CGRect(x: 0, y: 0, width: bounds.width, height: h)
         back.frame = CGRect(x: 8, y: 6, width: 28, height: 28); up.frame = CGRect(x: 38, y: 6, width: 28, height: 28)
-        let t: CGFloat = pickButton == nil ? 5 * 32 : 110
+        let t: CGFloat = pickButton == nil ? 6 * 32 : 110
         tools.frame = CGRect(x: bounds.width - t - 8, y: 6, width: t, height: 28)
         pickButton?.frame = CGRect(x: bounds.width - 118, y: 6, width: 110, height: 28)
         path.frame = CGRect(x: 76, y: 0, width: max(0, bounds.width - t - 92), height: h)
+        search.frame = path.frame.insetBy(dx: 0, dy: 5)
         side0.frame = CGRect(x: 0, y: h, width: s, height: bounds.height - h); side.frame = side0.frame.insetBy(dx: 0, dy: 6)
         list.frame = CGRect(x: s, y: h + 4, width: bounds.width - s, height: bounds.height - h - 4)
         empty.frame = list.frame.insetBy(dx: 30, dy: 30)
@@ -165,8 +171,12 @@ final class FilesContent: DeskContent {
         side.rows = places.map { DeskList.Row(symbol: $0.symbol, title: $0.name) }
         side.pick(places.firstIndex { $0.url.path == dir.path }.map { [$0] } ?? [], notify: false)
         let keep = select.map { [$0] } ?? selection
-        do { items = try FileStore.list(dir); empty.text = isTrash ? "Der Papierkorb ist leer." : "Dieser Ordner ist leer." }
-        catch { items = []; empty.text = "Der Ordner ist nicht erreichbar." }
+        if isSearching {
+            let q = search.text.trimmingCharacters(in: .whitespaces)
+            items = q.isEmpty ? [] : found.filter { $0.url.lastPathComponent.localizedStandardContains(q) }
+            empty.text = q.isEmpty ? "Tippe einen Teil des Namens." : "Nichts gefunden."
+        } else { do { items = try FileStore.list(dir); empty.text = isTrash ? "Der Papierkorb ist leer." : "Dieser Ordner ist leer." }
+        catch { items = []; empty.text = "Der Ordner ist nicht erreichbar." } }
         items.sort { a, b in
             if a.isFolder != b.isFolder { return a.isFolder }
             let r: ComparisonResult
@@ -178,7 +188,7 @@ final class FilesContent: DeskContent {
             return r == (sort.up ? .orderedAscending : .orderedDescending)
         }
         let f = DateFormatter(); f.locale = Locale(identifier: "de_DE"); f.dateFormat = "dd.MM.yyyy, HH:mm"
-        list.rows = items.map { DeskList.Row(symbol: Self.symbol($0), title: $0.url.lastPathComponent, detail: $0.isFolder ? "" : ByteCountFormatter.string(fromByteCount: Int64($0.size), countStyle: .file), trailing: f.string(from: $0.date), tint: $0.isFolder ? nil : Theme.dim) }
+        list.rows = items.map { DeskList.Row(symbol: Self.symbol($0), title: $0.url.lastPathComponent + (isSearching ? "  ·  " + $0.url.deletingLastPathComponent().lastPathComponent : ""), detail: $0.isFolder ? "" : ByteCountFormatter.string(fromByteCount: Int64($0.size), countStyle: .file), trailing: f.string(from: $0.date), tint: $0.isFolder ? nil : Theme.dim) }
         list.pick(Set(items.indices.filter { i in keep.contains { $0.path == items[i].url.path } }), notify: false)
         empty.isHidden = !items.isEmpty
         let name = places.first { $0.url.path == dir.path }?.name ?? dir.lastPathComponent
@@ -196,7 +206,24 @@ final class FilesContent: DeskContent {
         pickButton?.isEnabled = !selection.isEmpty
     }
     private var selection: [URL] { list.picked.sorted().compactMap { items[safe: $0]?.url } }
-    func go(_ u: URL) { guard u.path != dir.path else { return }; history.append(dir); dir = u; list.pick([], notify: false); reload(); list.contentOffset = .zero }
+    func go(_ u: URL) { setSearching(false); guard u.path != dir.path else { return }; history.append(dir); dir = u; list.pick([], notify: false); reload(); list.contentOffset = .zero }
+    private func setSearching(_ on: Bool) {
+        guard on != isSearching else { return }
+        isSearching = on; search.isHidden = !on; path.isHidden = on; search.isActive = on; search.text = ""; found = []
+        reload()
+        guard on else { return }
+        let start = dir
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let keys: Set<URLResourceKey> = [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey]
+            let e = FileManager.default.enumerator(at: start, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles])
+            var all: [FileStore.Item] = []
+            while let u = e?.nextObject() as? URL, all.count < 50_000 {
+                let v = try? u.resourceValues(forKeys: keys)
+                all.append(FileStore.Item(url: u, isFolder: v?.isDirectory ?? false, size: v?.fileSize ?? 0, date: v?.contentModificationDate ?? .distantPast))
+            }
+            DispatchQueue.main.async { guard let self, self.isSearching, self.dir == start else { return }; self.found = all; self.reload() }
+        }
+    }
     private func goUp() { if up.isEnabled { let old = dir; go(dir.deletingLastPathComponent()); reload(select: old) } }
     private func open(_ i: Int) {
         guard let x = items[safe: i] else { return }
@@ -219,6 +246,7 @@ final class FilesContent: DeskContent {
         if side.bounds.contains(b), let i = side.row(at: b), let x = places[safe: i] { to = x.url }
         else if list.bounds.contains(a), let i = list.row(at: a), let x = items[safe: i], x.isFolder { to = x.url }
         attempt("Verschieben") {
+            setSearching(false)
             for u in files where u.deletingLastPathComponent().path != to.path && u.path != to.path {
                 guard !(to.path + "/").hasPrefix(u.path + "/") else { throw FileStore.Problem("Ein Ordner passt nicht in sich selbst.") }
                 if to.path == FileStore.trash.path { try FileStore.toTrash(u) } else { try FileStore.fm.moveItem(at: u, to: FileStore.free(u.lastPathComponent, in: to)) }
@@ -281,6 +309,7 @@ final class FilesContent: DeskContent {
     }
     private func clip(cut: Bool) { let s = selection; guard !s.isEmpty else { return }; Self.clipboard = (s, cut, UIPasteboard.general.changeCount); desktop?.say(s.count == 1 ? "„\(s[0].lastPathComponent)“ gemerkt." : "\(s.count) Objekte gemerkt.") }
     override func paste() {
+        if isSearching { if let s = UIPasteboard.general.string { search.insert(s) }; return }
         guard !isTrash else { return }
         // Was zuletzt kopiert wurde, zaehlt: eine Datei von hier oder etwas aus einer iPhone-App
         if let c = Self.clipboard, c.stamp == UIPasteboard.general.changeCount {
@@ -324,11 +353,18 @@ final class FilesContent: DeskContent {
     }
     private var typed = "", typedAt = Date.distantPast
     override func text(_ s: String) {
+        if isSearching { search.insert(s); return }
         if Date().timeIntervalSince(typedAt) > 0.8 { typed = "" }
         typed += s.lowercased(); typedAt = Date()
         if let i = items.firstIndex(where: { $0.url.lastPathComponent.lowercased().hasPrefix(typed) }) { list.pick([i]) }
     }
     override func key(_ k: KeyStroke) -> Bool {
+        if k.isShortcut("f") { setSearching(true); return true }
+        if isSearching {
+            if k.key == "Escape" { setSearching(false); return true }
+            if ["ArrowUp", "ArrowDown", "Enter"].contains(k.key) { if k.key == "Enter", list.picked.isEmpty { list.pick([0]) }; return list.key(k) }
+            return search.key(k)
+        }
         if k.key == "Backspace" || k.key == "Delete" { if k.isCommand || k.key == "Delete" { trash() } else { goUp() }; return true }
         if k.key == "ArrowUp", k.isCommand { goUp(); return true }
         if k.key == "F2" { rename(); return true }
