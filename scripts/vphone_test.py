@@ -131,7 +131,7 @@ def main():
     p.add_argument("--ipa", required=True); p.add_argument("--sha256", required=True)
     p.add_argument("--bundle-id", required=True); p.add_argument("--app-dir", required=True)
     p.add_argument("--port", type=int, default=4456); p.add_argument("--out", required=True)
-    p.add_argument("--guest"); p.add_argument("--guest-minutes", type=int, default=10)
+    p.add_argument("--guest"); p.add_argument("--guest-minutes", type=int, default=30)
     r = Run(a := p.parse_args())
     r.step("Pruefsumme der IPA", r.checksum)
     r.step("Telefon erreichbar", r.reachable)

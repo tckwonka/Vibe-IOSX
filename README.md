@@ -8,7 +8,7 @@ Eine iPhone-App, die PureDarwin (ARM64) lokal in einer virtuellen Maschine start
 
 - iPhone mit iOS 15 oder neuer laut Paket (Ziel ist das iPhone 18 Pro), rund 3 GB frei
 - Windows-PC mit iTunes, USB-Kabel, Apple-ID
-- `PureDarwinPhone.ipa` und `puredarwin-desktop-2026.12.1.qcow2` (515 MB)
+- `PureDarwinPhone.ipa` und `puredarwin-desktop-2026.12.1-2.qcow2` (515 MB)
 
 ## App installieren
 

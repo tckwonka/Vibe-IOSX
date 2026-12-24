@@ -1,5 +1,16 @@
 [
   {
+    "id": "puredarwin-desktop-2026.12.1-2",
+    "name": "PureDarwin Desktop",
+    "version": "2026.12.1 (2)",
+    "fileName": "puredarwin-desktop-2026.12.1-2.qcow2",
+    "sha256": "c88142f3a6644ba28754419bdb4778873407ede5b6fa506f81093ecb0690f55c",
+    "size": 516030464,
+    "rawSha256": "7bfc8de69e4a91f5476eb477d329addeda205b1cf501ca238fba70a2e46aa2a2",
+    "sessionTemplate": "session-puredarwin-desktop-2026.12.1-2.qcow2",
+    "configTemplate": "config-puredarwin-desktop-2026.12.1-2.plist"
+  },
+  {
     "id": "puredarwin-minimal-2026.12.1",
     "name": "PureDarwin Konsole",
     "version": "2026.12.1",
@@ -9,16 +20,5 @@
     "rawSha256": "52c6f6b67cedbbdb855f596346e07787d203220f37aa6c99675d04825d8e41b2",
     "sessionTemplate": "session-puredarwin-minimal-2026.12.1.qcow2",
     "configTemplate": "config-puredarwin-minimal-2026.12.1.plist"
-  },
-  {
-    "id": "puredarwin-desktop-2026.12.1",
-    "name": "PureDarwin Desktop",
-    "version": "2026.12.1",
-    "fileName": "puredarwin-desktop-2026.12.1.qcow2",
-    "sha256": "51acf133870daee95009e3b936c722eac2859e75453907ae32495195f2af518b",
-    "size": 515244032,
-    "rawSha256": "92462f82b4f4da3e50641bdeb944f7b23b144f0845e2d1b9f583722fe9ed1555",
-    "sessionTemplate": "session-puredarwin-desktop-2026.12.1.qcow2",
-    "configTemplate": "config-puredarwin-desktop-2026.12.1.plist"
   }
 ]

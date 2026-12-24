@@ -40,6 +40,17 @@ def colors(path):
     return w, h, len({r[x:x + 3] for r in rows[::8] for x in range(0, w * bpp, bpp * 8)})
 
 
+def dark_box(path):
+    """Umriss der dunklen Terminalflaeche (oben, links, rechts), gemessen an Zeilen mit langem dunklem Stueck."""
+    w, h, bpp, rows = pixels(path); best = None
+    for y in range(40, h - 100):
+        xs = [x for x in range(0, w, 2) if max(rows[y][x * bpp:x * bpp + 3]) < 60]
+        if len(xs) > 250:
+            best = best or [min(xs), y, max(xs)]
+    if not best: raise RuntimeError("kein Terminalfenster gefunden")
+    return best
+
+
 def wait_picture(g, out, name, timeout, least=150):
     """Wartet auf ein farbiges Bild, das sich zwischen zwei Aufnahmen kaum noch aendert."""
     end, last = time.time() + timeout, None
@@ -103,6 +114,14 @@ def main():
                 seen = bytes.fromhex((re.findall(r"(?m)^\s*((?:[0-9a-f]{2}){8,})\s*$", seen) or [""])[-1]); want = word.encode()
                 report("editor_datei", seen == want, seen.decode("utf-8", "replace").strip())
                 mem, _ = g.run("ps ax -o rss | awk '{s+=$1} END {print int(s/1024)}'; vm_stat | grep free", 60); print("INFO  speicher:", mem.strip()[-80:].replace("\n", " "))
+            if first:
+                # Fenster an der Titelleiste ziehen: danach muss sein Terminalschwarz an der neuen Stelle liegen
+                before, after = (out / f"1-{n}.png" for n in ("vor-ziehen", "nach-ziehen")); g.screenshot(before); a0 = dark_box(before)
+                x, y = (a0[0] + a0[2]) / 2, a0[1] - 14; move(g, x / 1280, y / 800); time.sleep(0.5); button(g, "left", True)
+                for i in range(1, 9): move(g, (x + 30 * i) / 1280, (y - 16 * i) / 800); time.sleep(0.1)
+                button(g, "left", False); time.sleep(2); g.screenshot(after); b0 = dark_box(after)
+                report("fenster_ziehen", abs(b0[0] - a0[0] - 240) <= 8 and abs(b0[1] - a0[1] + 128) <= 8, f"{a0[:2]} -> {b0[:2]}, erwartet +240/-128")
+                zone, _ = g.run("date +%Z", 60); print("INFO  zeitzone:", zone.split()[-1:])
             # Ausschalten ueber das Systemmenue
             w, h, *_ = pixels(out / f"{2 - first}-desktop.png")
             for x, y in ((18, 13), (57, 187)):
