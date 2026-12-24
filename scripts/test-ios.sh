@@ -50,11 +50,16 @@ if [ -n "$GUEST" ]; then
   xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
   DOCS="$(xcrun simctl get_app_container "$UDID" "$ID" data)/Documents"; mkdir -p "$DOCS"; cp "$GUEST" "$DOCS/"
   ( # Meldet dem Test, sobald die Eingabezeile im Bild steht. Ein ruhiges Bild allein kann auch eine Pause im Start sein.
-    B=/tmp/pd-boot; rm -rf $B; mkdir -p $B
-    for _ in $(seq 180); do
-      xcrun simctl io "$UDID" screenshot $B/bild.png >/dev/null 2>&1
-      tesseract $B/bild.png - --psm 6 2>/dev/null | grep -qE "arm64.*console" && { sleep 20; touch $B/bereit; break; }
-      sleep 5
+    # Texterkennung nur einmal je ruhigem Bild und mit einem Thread: sie bremst sonst den Gast bis zum Neustart.
+    B=/tmp/pd-boot; rm -rf $B; mkdir -p $B; LAST=; SEEN=
+    for _ in $(seq 150); do
+      sleep 10
+      xcrun simctl io "$UDID" screenshot $B/bild.png >/dev/null 2>&1; NOW=$(shasum $B/bild.png | cut -c1-40)
+      if [ "$NOW" = "$LAST" ] && [ "$NOW" != "$SEEN" ]; then
+        SEEN=$NOW; OMP_THREAD_LIMIT=1 nice -n 19 tesseract $B/bild.png $B/text --psm 6 >/dev/null 2>&1
+        grep -qE "arm64.*console" $B/text.txt && { touch $B/bereit; break; }
+      fi
+      LAST=$NOW
     done ) &
   xc test-without-building -resultBundlePath "$OUT/guest.xcresult" -only-testing:UTMUITests-iOS/PureDarwinUITests/testGuestBoots \
     > "$OUT/sim-guest.log" 2>&1 || RC=1
@@ -66,10 +71,10 @@ if [ -n "$GUEST" ]; then
     screen() { xcrun simctl io "$UDID" screenConfig --display=external "$@"; }
     for i in 1 2 3 4 5; do
       screen power on; screen geometry 1920x1080; T0=$(date +%s)
-      # Wartet hoechstens 45 s auf Text auf dem Monitor und haelt fest, wie lange es gedauert hat
+      # Wartet hoechstens 45 s auf ein Bild und haelt fest, wie lange es gedauert hat. Schwarz sind keine 40 KB, der Gast ueber 100 KB.
       while :; do
         sleep 3; xcrun simctl io "$UDID" screenshot --display=external "$OUT/monitor/extern-$i.png"; T=$(($(date +%s) - T0))
-        tesseract "$OUT/monitor/extern-$i.png" - --psm 6 2>/dev/null | grep -q "arm64" && { echo "$i $T" >> "$OUT/monitor/zeiten.txt"; break; }
+        [ $(wc -c < "$OUT/monitor/extern-$i.png") -gt 100000 ] && { echo "$i $T" >> "$OUT/monitor/zeiten.txt"; break; }
         [ $T -ge 45 ] && { echo "$i nie" >> "$OUT/monitor/zeiten.txt"; break; }
       done
       xcrun simctl io "$UDID" screenshot --display=internal "$OUT/monitor/iphone-$i.png"

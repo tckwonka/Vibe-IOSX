@@ -96,13 +96,15 @@ struct PureDarwinHomeView: View {
                 } footer: {
                     Text("Muss zur Einstellung im PureDarwin-Desktop passen. Das @ liegt auf der rechten Wahltaste + L.")
                 }
-                Section("Dateien und Text austauschen") {
-                    Button { exchange.copySetup() } label: { Label("Kopplungsbefehl kopieren", systemImage: "link") }
-                        .accessibilityIdentifier("pd.pair")
-                    Text("Einmal nötig: PureDarwin starten, dort ein Terminal öffnen, über der Bildschirmtastatur auf Einfügen tippen und mit der Eingabetaste bestätigen. Danach zeigt der Befehl „iphone“ im Terminal, was möglich ist. Die Dateien liegen in „Dateien“ im Ordner „Austausch“ dieser App.")
-                        .font(.footnote).foregroundColor(.secondary)
-                    if !exchange.isRunning {
-                        Label("Der Austausch ist gerade nicht erreichbar.", systemImage: "exclamationmark.triangle").accessibilityIdentifier("pd.exchange.off")
+                if isInstalled {
+                    Section("Dateien und Text austauschen") {
+                        Button { exchange.copySetup() } label: { Label("Kopplungsbefehl kopieren", systemImage: "link") }
+                            .accessibilityIdentifier("pd.pair")
+                        Text("Einmal nötig: PureDarwin starten, dort ein Terminal öffnen, über der Bildschirmtastatur auf Einfügen tippen und mit der Eingabetaste bestätigen. Danach zeigt der Befehl „iphone“ im Terminal, was möglich ist. Die Dateien liegen in „Dateien“ im Ordner „Austausch“ dieser App.")
+                            .font(.footnote).foregroundColor(.secondary)
+                        if !exchange.isRunning {
+                            Label("Der Austausch ist gerade nicht erreichbar.", systemImage: "exclamationmark.triangle").accessibilityIdentifier("pd.exchange.off")
+                        }
                     }
                 }
                 Section {
