@@ -4,7 +4,7 @@
 Alles laeuft ueber Bildschirm, Tastatur und Maus; die serielle Konsole dient nur zum Nachpruefen.
 desktop_test.py --image X.img|X.qcow2 --out ordner [--smp 4 --memory 2048 --display virtio-gpu-pci]
 """
-import argparse, json, re, shutil, struct, subprocess, sys, time, zlib
+import argparse, json, os, re, shutil, struct, subprocess, sys, time, zlib
 from pathlib import Path
 import guest_test as gt
 from desktop_shell import key, text, move, button
@@ -74,6 +74,8 @@ def main():
     p.add_argument("--qemu-img", default=str(root / ".tools/qemu/qemu-img.exe"))
     p.add_argument("--firmware", default=str(root / "work/utm-fw/edk2-new.fd"))
     p.add_argument("--vars", default=str(root / "work/utm-fw/edk2-arm-vars.fd"))
+    p.add_argument("--pause", type=float, default=1, help="Faktor fuer die Wartezeiten zwischen Eingaben, fuer langsamere QEMU-Bauten")
+    p.add_argument("--state", help="Ordner aus make_state.py: der erste Start setzt diesen Zustand fort")
     a = p.parse_args()
     a.devices, a.cpu, a.highmem, a.accel, a.boot_timeout = "utm", "neoverse-n2", "on", "tcg,thread=multi", a.timeout
     out = Path(a.out).resolve(); shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
@@ -81,6 +83,9 @@ def main():
     subprocess.run([a.qemu_img, "create", "-q", "-f", "qcow2", "-F", "qcow2" if a.image.endswith("qcow2") else "raw",
                     "-b", str(Path(a.image).resolve()), str(disk)], check=True)
     shutil.copyfile(a.vars, vfd)
+    if a.state:
+        os.link(Path(a.image).resolve(), out / "puredarwin-base.qcow2")
+        for n, t in (("session.qcow2", disk), ("vars.fd", vfd)): shutil.copyfile(Path(a.state) / n, t)
     results, g, word = [], None, f"Notiz {int(time.time()) % 100000}" + (" äöüß ÄÖÜ xyz @€ [{|}] \\~^`<>#'" if a.german else "")
 
     def report(name, ok, detail=""):
@@ -88,23 +93,34 @@ def main():
         print(f"{results[-1]['status']}  {name}: {detail}", flush=True)
         if not ok: raise SystemExit
 
+    def pause(seconds):
+        end = time.time() + seconds * a.pause
+        while time.time() < end: g.pump()
+
     def login(first):
         report(f"boot{2 - first}_anmeldebild", *(lambda r: (True, f"{r[0]} s, {r[1]}"))(wait_picture(g, out, f"{2 - first}-login", a.timeout)))
         if first:
-            for _ in range(2): text(g, PASSWORD, a.german); key(g, "ret"); time.sleep(3)
-            time.sleep(8)
+            for _ in range(2): text(g, PASSWORD, a.german); key(g, "ret"); pause(3)
+            # der Bildschirm wird zwischen Anmeldung und Schreibtisch kurz schwarz; ohne das gaelte das Anmeldebild als Schreibtisch
+            end, shot = time.time() + 40 * a.pause, out / "1-wechsel.png"
+            while time.time() < end:
+                g.screenshot(shot)
+                if colors(shot)[2] < 150: break
+                g.pump(); time.sleep(0.2)
+            else: raise TimeoutError("nach der Anmeldung kam kein Wechsel zum Schreibtisch")
         t, d = wait_picture(g, out, f"{2 - first}-desktop", a.timeout); report(f"boot{2 - first}_desktop", True, f"{t} s, {d}")
-        time.sleep(6)
+        pause(6)
 
     def typed(line):
-        text(g, line, a.german); key(g, "ret"); time.sleep(3)
+        text(g, line, a.german); key(g, "ret"); pause(3)
 
     try:
         for first in (True, False):
+            a.extra = ["-loadvm", "suspend"] if first and a.state else []
             g = gt.Guest(a, disk, vfd, out, f"boot{2 - first}"); login(first)
             if first:
-                typed("nano notiz.txt"); text(g, word, a.german); time.sleep(1); key(g, "ctrl", "o"); time.sleep(1); key(g, "ret")
-                time.sleep(1); key(g, "ctrl", "x"); time.sleep(2)
+                typed("nano notiz.txt"); text(g, word, a.german); pause(1); key(g, "ctrl", "o"); pause(1); key(g, "ret")
+                pause(1); key(g, "ctrl", "x"); pause(2)
             else:
                 typed("echo weiter >> notiz.txt")
             typed("cat notiz.txt; sync"); g.screenshot(out / f"{2 - first}-datei.png")
@@ -117,20 +133,20 @@ def main():
             if first:
                 # Fenster an der Titelleiste ziehen: danach muss sein Terminalschwarz an der neuen Stelle liegen
                 before, after = (out / f"1-{n}.png" for n in ("vor-ziehen", "nach-ziehen")); g.screenshot(before); a0 = dark_box(before)
-                x, y = (a0[0] + a0[2]) / 2, a0[1] - 14; move(g, x / 1280, y / 800); time.sleep(0.5); button(g, "left", True)
-                for i in range(1, 9): move(g, (x + 30 * i) / 1280, (y - 16 * i) / 800); time.sleep(0.1)
-                button(g, "left", False); time.sleep(2); g.screenshot(after); b0 = dark_box(after)
+                x, y = (a0[0] + a0[2]) / 2, a0[1] - 14; move(g, x / 1280, y / 800); pause(0.5); button(g, "left", True); pause(0.5)
+                for i in range(1, 9): move(g, (x + 30 * i) / 1280, (y - 16 * i) / 800); pause(0.1)
+                pause(0.3); button(g, "left", False); pause(2); g.screenshot(after); b0 = dark_box(after)
                 report("fenster_ziehen", abs(b0[0] - a0[0] - 240) <= 8 and abs(b0[1] - a0[1] + 128) <= 8, f"{a0[:2]} -> {b0[:2]}, erwartet +240/-128")
                 zone, _ = g.run("date +%Z", 60); print("INFO  zeitzone:", zone.split()[-1:])
             # Ausschalten ueber das Systemmenue
             w, h, *_ = pixels(out / f"{2 - first}-desktop.png")
             for x, y in ((18, 13), (57, 187)):
-                move(g, x / w, y / h); time.sleep(0.7); button(g, "left", True); button(g, "left", False); time.sleep(2)
+                move(g, x / w, y / h); pause(0.7); button(g, "left", True); pause(0.3); button(g, "left", False); pause(2)
                 g.screenshot(out / f"{2 - first}-menue.png") if y == 13 else None
-            end = time.time() + 90
+            end = time.time() + 90 * a.pause
             while g.proc.poll() is None and time.time() < end:
                 g.pump()
-                if end - time.time() < 84 and not (out / f"{2 - first}-aus.png").exists(): g.screenshot(out / f"{2 - first}-aus.png")
+                if end - time.time() < 84 * a.pause and not (out / f"{2 - first}-aus.png").exists(): g.screenshot(out / f"{2 - first}-aus.png")
             code = g.proc.poll(); clean, detail = gt.root_clean(a.qemu_img, disk, out / "sb.raw") if code is not None else (False, "")
             report(f"ausschalten{2 - first}", code == 0 and clean, f"QEMU-Exit={code}, {detail}")
         # Inhalt nach dem zweiten Start aus dem Dateisystem lesen: das Rohimage enthaelt Wort und Zusatz direkt hintereinander
@@ -150,4 +166,5 @@ def main():
     sys.exit(any(r["status"] != "PASS" for r in results))
 
 
-main()
+if __name__ == "__main__":
+    main()

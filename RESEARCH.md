@@ -137,3 +137,14 @@ Kleines RELEASE-Image, `guest_test.py --bench`. „fork_50“ sind 50 Programmst
 - Unsere Einrichtung und das Fortsetzen brauchen die Erweiterung laut Quelltext nicht.
 - **Nur gelesen, nicht getestet:** Eine Installation mit iloader auf einem echten iPhone steht aus. Offene Meldungen vom Dezember nennen Anmeldefehler in iloader.
 - Folge für das Ziel ohne PC: Das wöchentliche Erneuern braucht mit kostenlosem Konto derzeit einen PC oder den ungetesteten WireGuard-Weg.
+
+## 24.12.2026 · Schnellstart: PureDarwin schon hochgefahren mitliefern
+
+- Ausgangslage: Der Kaltstart ist der langsamste Teil. UTM kann eine angehaltene Sitzung laden, also lässt sich ein schon hochgefahrener Gast mitliefern.
+- Der Zustand passt nur zur gleichen QEMU-Version und zu denselben Geräten auf denselben PCI-Plätzen. Deshalb entstand er mit QEMU 10.0.12-utm (Quelle wie in UTM 5.0.9-2, unter WSL gebaut) und mit der Gerätereihenfolge, die UTM erzeugt. `scripts/guest_test.py --devices utm` hatte bis dahin eine andere Reihenfolge und ist korrigiert, ein Unit-Test hält sie jetzt fest.
+- **Eigene Messung am PC, gleiche QEMU-Version:** Anmeldebild kalt nach 135 bis 227 s, mit Zustand nach 8,0 bis 8,4 s. (Mit QEMU 11.2 für Windows: 92 gegen 8 s.)
+- Größe: Freier Speicher im Gast wird vor dem Sichern genullt. Der Zustand schrumpft so von 1524 auf 617 MB, gepackt (xz) auf 76 MB. Das Image wächst von 516 auf 592 MB.
+- Sicherheit: Der Gast erzeugt beim ersten Start SSH-Schlüssel. `scripts/make_state.py` beendet den Dienst und löscht sie, beim nächsten normalen Start entstehen eigene. Zwei Ladungen desselben Zustands lieferten verschiedene Zufallszahlen. Einen Treiber für das virtio-Zufallsgerät habe ich im PureDarwin-Quelltext nicht gefunden, die Zufallszahlen laufen nach dem Laden also nur über Zeitmessungen auseinander. Gleich bleibt bei allen die `machine-id`.
+- **Desktop-Test ab dem Zustand am PC: alles PASS** (`scripts/desktop_test.py --state`): Passwort festlegen, Desktop, Editor mit Umlauten, Fenster ziehen, Ausschalten mit sauberem Dateisystem, danach Kaltstart und Datei nach Neustart.
+- Umsetzung: Sitzung und UEFI-Variablen mit Zustand hängen gepackt hinter dem Image in derselben Datei, die Prüfsumme deckt beides ab. Die App packt sie beim Einrichten und beim Zurücksetzen aus. Lässt sich der Zustand nicht laden, startet der nächste Versuch normal.
+- **Noch nicht getestet:** Laden des Zustands in der App, auf dem vphone und auf einem echten iPhone. Der Zustand stammt von einem x86-PC, die App rechnet auf ARM.

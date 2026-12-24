@@ -16,6 +16,8 @@ struct PureDarwinHomeView: View {
     @State private var isInstalled = false
     @State private var source: URL?
     @AppStorage("PDKeyboard") private var keyboard = "de"
+    /// Der mitgelieferte Zustand ist eingerichtet und noch nicht benutzt
+    @AppStorage("PDReadyStateFresh") private var isReadyStateFresh = false
     @ObservedObject private var exchange = PureDarwinExchangeModel.shared
 
     private var installer: PureDarwinInstaller {
@@ -49,14 +51,14 @@ struct PureDarwinHomeView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("PureDarwin").font(.largeTitle.bold()).accessibilityIdentifier("pd.title")
-                        Text(!isInstalled ? "Noch nicht eingerichtet" : isSuspended ? "Sitzung ist gespeichert" : "Eingerichtet und startbereit")
+                        Text(!isInstalled ? "Noch nicht eingerichtet" : isReadyStateFresh ? "Eingerichtet und startbereit" : isSuspended ? "Sitzung ist gespeichert" : "Eingerichtet und startbereit")
                             .foregroundColor(.secondary).accessibilityIdentifier("pd.status")
                     }.padding(.vertical, 6)
                     if let progress = progress {
-                        ProgressView(value: progress) { Text("Image wird kopiert und geprüft") }
+                        ProgressView(value: progress) { Text("PureDarwin wird eingerichtet") }
                         Button("Abbrechen", role: .cancel) { importTask?.cancel() }.accessibilityIdentifier("pd.cancel")
                     } else if isInstalled {
-                        Button { start() } label: { Label(isSuspended ? "Fortsetzen" : "Starten", systemImage: "play.fill").font(.headline) }
+                        Button { start() } label: { Label(isSuspended && !isReadyStateFresh ? "Fortsetzen" : "Starten", systemImage: "play.fill").font(.headline) }
                             .disabled(guest == nil).accessibilityIdentifier("pd.start")
                     } else {
                         if let source = source {
@@ -68,7 +70,7 @@ struct PureDarwinHomeView: View {
                     }
                 } footer: {
                     if isInstalled {
-                        Text(isSuspended ? "Alles ist noch so, wie du es verlassen hast."
+                        Text(isReadyStateFresh ? "PureDarwin ist schon hochgefahren, gleich kommt das Anmeldebild." : isSuspended ? "Alles ist noch so, wie du es verlassen hast."
                                          : "Der Start dauert mehrere Minuten. Bis der Desktop erscheint, bleibt der Bildschirm schwarz.")
                     }
                 }
@@ -114,6 +116,7 @@ struct PureDarwinHomeView: View {
                 Section {
                     if isInstalled {
                         Button("Auf Auslieferungszustand zurücksetzen", role: .destructive) { isResetShown = true }
+                            .disabled(progress != nil)
                             .accessibilityIdentifier("pd.reset")
                     }
                     Button("Erweiterte Einstellungen") {
@@ -163,6 +166,32 @@ struct PureDarwinHomeView: View {
         guard let guest = guest else { return }
         UserDefaults.standard.set(keyboard == "de", forKey: "PDGermanGuest")
         data.run(vm: guest)
+        guard isReadyStateFresh else { return }
+        Task {
+            // Laesst sich der mitgelieferte Zustand nicht laden, startet PureDarwin beim naechsten Mal ganz normal
+            var wasStarting = false
+            for _ in 0..<600 {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                switch guest.state {
+                case .stopped where wasStarting:
+                    guest.registryEntry?.isSuspended = false
+                    isReadyStateFresh = false
+                    message = "Der Schnellstart hat nicht geklappt. Tippe noch einmal auf „Starten“, PureDarwin fährt dann normal hoch."
+                    return
+                case .started:
+                    isReadyStateFresh = false
+                    return
+                case .stopped: break
+                default: wasStarting = true
+                }
+            }
+        }
+    }
+
+    /// Nach dem Einrichten und Zuruecksetzen liegt der mitgelieferte Zustand bereit, UTM behandelt ihn wie eine angehaltene Sitzung.
+    private func useReadyState() {
+        isReadyStateFresh = installer.hasReadyState(profiles: profiles)
+        guest?.registryEntry?.isSuspended = isReadyStateFresh
     }
 
     private func startImport(_ url: URL) {
@@ -180,8 +209,10 @@ struct PureDarwinHomeView: View {
                     Task { @MainActor in if progress != nil { progress = value } }
                 }
             }
+            var isDone = false
             do {
                 try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+                isDone = true
             } catch is CancellationError {
                 message = "Der Import wurde abgebrochen. Es wurde nichts verändert."
             } catch {
@@ -191,21 +222,38 @@ struct PureDarwinHomeView: View {
             importTask = nil
             UIApplication.shared.isIdleTimerDisabled = false
             await refresh()
+            if isDone { useReadyState() }
         }
     }
 
     private func reset() {
-        do {
-            guard guest?.state ?? .stopped == .stopped else {
-                message = "Bitte fahre PureDarwin zuerst herunter."
-                return
+        guard guest?.state ?? .stopped == .stopped else {
+            message = "Bitte fahre PureDarwin zuerst herunter."
+            return
+        }
+        let installer = self.installer, profiles = self.profiles
+        progress = 0
+        importTask = Task {
+            let work = Task.detached(priority: .userInitiated) {
+                var last = 0.0
+                try installer.resetSession(profiles: profiles) { value in
+                    guard value - last > 0.01 else { return }
+                    last = value
+                    Task { @MainActor in if progress != nil { progress = value } }
+                }
             }
-            try installer.resetSession(profiles: profiles)
-            guest?.registryEntry?.isSuspended = false  // der gespeicherte Zustand gehoerte zur alten Sitzung
-            exchange.renewToken()  // die Kopplung gehoerte zur alten Sitzung
-            message = "PureDarwin ist zurückgesetzt."
-        } catch {
-            message = error.localizedDescription
+            do {
+                try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+                useReadyState()  // der bisher gespeicherte Zustand gehoerte zur alten Sitzung
+                exchange.renewToken()  // die Kopplung gehoerte zur alten Sitzung
+                message = "PureDarwin ist zurückgesetzt."
+            } catch is CancellationError {
+                message = "Das Zurücksetzen wurde abgebrochen. Deine Sitzung ist unverändert."
+            } catch {
+                message = error.localizedDescription
+            }
+            progress = nil
+            importTask = nil
         }
     }
 }

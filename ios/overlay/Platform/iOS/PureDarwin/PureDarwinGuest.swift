@@ -1,4 +1,5 @@
 // PureDarwin Phone, Apache-2.0. Ergaenzung zu UTM, siehe NOTICE.
+import Compression
 import CryptoKit
 import Foundation
 
@@ -14,6 +15,16 @@ struct PureDarwinProfile: Codable, Identifiable, Equatable {
     /// Leeres Sitzungs-Overlay und Konfiguration in den Ressourcen der App.
     var sessionTemplate: String
     var configTemplate: String
+    /// Schnellstart: Hinter dem Image haengen in derselben Datei Sitzung und UEFI-Variablen eines schon hochgefahrenen
+    /// Gastes, mit xz gepackt. Der Zustand passt nur zur QEMU-Version und zu den Geraeten, mit denen er entstand.
+    var state: [Part]?
+
+    struct Part: Codable, Equatable {
+        var name: String
+        var offset: Int64
+        var size: Int64
+        var unpackedSize: Int64
+    }
 }
 
 enum PureDarwinError: LocalizedError, Equatable {
@@ -101,7 +112,8 @@ struct PureDarwinInstaller {
         guard profiles.contains(where: { $0.size == actual }) else {
             throw sameName.map { PureDarwinError.wrongSize(expected: $0.size, actual: actual) } ?? .unknownImage
         }
-        let needed = actual + Self.reserve
+        let unpacked = profiles.first { $0.size == actual }?.state?.reduce(0) { $0 + $1.unpackedSize } ?? 0
+        let needed = actual + unpacked + Self.reserve
         if let available = availableSpace(), available < needed {
             throw PureDarwinError.notEnoughSpace(needed: needed, available: available)
         }
@@ -114,13 +126,23 @@ struct PureDarwinInstaller {
         defer { try? fm.removeItem(at: staging) }
 
         let base = data.appendingPathComponent(Self.baseName)
-        let hash = try Self.copyHashing(from: source, to: base, size: actual, progress: progress)
+        let hash = try Self.copyHashing(from: source, to: base, size: actual) { progress($0 * Double(actual) / Double(actual + unpacked)) }
         guard let profile = profiles.first(where: { $0.sha256 == hash }) else {
             throw sameName != nil || profiles.count == 1 ? PureDarwinError.checksumMismatch : .unknownImage
         }
         try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: base.path)
-        try fm.copyItem(at: resource("PureDarwinData/" + profile.sessionTemplate), to: data.appendingPathComponent(Self.sessionName))
-        try fm.copyItem(at: efiTemplate(), to: data.appendingPathComponent(Self.efiName))
+        if let state = profile.state {
+            var done = actual
+            for part in state {
+                try Self.unpack(part, from: base, to: data.appendingPathComponent(part.name)) { count in
+                    done += Int64(count)
+                    progress(min(1, Double(done) / Double(actual + unpacked)))
+                }
+            }
+        } else {
+            try fm.copyItem(at: resource("PureDarwinData/" + profile.sessionTemplate), to: data.appendingPathComponent(Self.sessionName))
+            try fm.copyItem(at: efiTemplate(), to: data.appendingPathComponent(Self.efiName))
+        }
         try fm.copyItem(at: resource("PureDarwinData/" + profile.configTemplate), to: bundle.appendingPathComponent("config.plist"))
         try Data(profile.id.utf8).write(to: data.appendingPathComponent("puredarwin-profile.txt"))
         for name in [Self.sessionName, Self.efiName] {
@@ -130,8 +152,14 @@ struct PureDarwinInstaller {
         try fm.moveItem(at: bundle, to: vmURL)
     }
 
+    /// Die eingerichtete Version bringt einen schon hochgefahrenen Gast mit.
+    func hasReadyState(profiles: [PureDarwinProfile]) -> Bool {
+        let id = try? String(contentsOf: vmURL.appendingPathComponent("Data/puredarwin-profile.txt"), encoding: .utf8)
+        return profiles.first { $0.id == id }?.state != nil
+    }
+
     /// Setzt Sitzung und UEFI-Variablen auf den Auslieferungsstand. Das Basisimage bleibt.
-    func resetSession(profiles: [PureDarwinProfile]) throws {
+    func resetSession(profiles: [PureDarwinProfile], progress: @escaping (Double) -> Void = { _ in }) throws {
         guard isInstalled else {
             throw PureDarwinError.notInstalled
         }
@@ -140,17 +168,66 @@ struct PureDarwinInstaller {
         guard let profile = profiles.first(where: { $0.id == id }) else {
             throw PureDarwinError.unknownImage
         }
-        for (template, name) in [(try resource("PureDarwinData/" + profile.sessionTemplate), Self.sessionName), (try efiTemplate(), Self.efiName)] {
-            let fresh = data.appendingPathComponent(name + ".neu")
-            try? FileManager.default.removeItem(at: fresh)
-            try FileManager.default.copyItem(at: template, to: fresh)
-            try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: fresh.path)
-            _ = try FileManager.default.replaceItemAt(data.appendingPathComponent(name), withItemAt: fresh)
+        let fm = FileManager.default, names = [Self.sessionName, Self.efiName]
+        let fresh = { (name: String) in data.appendingPathComponent(name + ".neu") }
+        names.forEach { try? fm.removeItem(at: fresh($0)) }
+        defer { names.forEach { try? fm.removeItem(at: fresh($0)) } }
+        // erst beide Dateien fertig anlegen, dann tauschen: Ein Fehler beim Auspacken laesst die alte Sitzung ganz
+        if let state = profile.state {
+            let total = state.reduce(0) { $0 + $1.unpackedSize }
+            if let available = availableSpace(), available < total {
+                throw PureDarwinError.notEnoughSpace(needed: total, available: available)
+            }
+            var done: Int64 = 0
+            for part in state {
+                try Self.unpack(part, from: data.appendingPathComponent(Self.baseName), to: fresh(part.name)) { count in
+                    done += Int64(count)
+                    progress(Double(done) / Double(total))
+                }
+            }
+        } else {
+            try fm.copyItem(at: resource("PureDarwinData/" + profile.sessionTemplate), to: fresh(Self.sessionName))
+            try fm.copyItem(at: efiTemplate(), to: fresh(Self.efiName))
+        }
+        try Task.checkCancellation()
+        for name in names {
+            try fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: fresh(name).path)
+            _ = try fm.replaceItemAt(data.appendingPathComponent(name), withItemAt: fresh(name))
         }
     }
 
     private func efiTemplate() throws -> URL {
         try resource("qemu/edk2-arm-vars.fd")
+    }
+
+    static func unpack(_ part: PureDarwinProfile.Part, from source: URL, to target: URL, progress: (Int) -> Void) throws {
+        guard [sessionName, efiName].contains(part.name), FileManager.default.createFile(atPath: target.path, contents: nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        let input = try FileHandle(forReadingFrom: source), output = try FileHandle(forWritingTo: target)
+        defer { try? input.close(); try? output.close() }
+        try input.seek(toOffset: UInt64(part.offset))
+        var left = Int(part.size), written: Int64 = 0
+        let filter = try InputFilter(.decompress, using: .lzma) { (count: Int) -> Data? in
+            guard left > 0, let chunk = try input.read(upToCount: min(count, left)), !chunk.isEmpty else { return nil }
+            left -= chunk.count
+            return chunk
+        }
+        while true {
+            try Task.checkCancellation()
+            let count = try autoreleasepool { () -> Int in
+                guard let chunk = try filter.readData(ofLength: 4 << 20), !chunk.isEmpty else { return 0 }
+                try output.write(contentsOf: chunk)
+                return chunk.count
+            }
+            if count == 0 { break }
+            written += Int64(count)
+            progress(count)
+        }
+        guard written == part.unpackedSize else {
+            throw PureDarwinError.checksumMismatch
+        }
+        try output.synchronize()
     }
 
     static func copyHashing(from source: URL, to target: URL, size: Int64, progress: (Double) -> Void) throws -> String {

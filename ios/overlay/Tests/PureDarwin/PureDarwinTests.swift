@@ -138,6 +138,44 @@ final class PureDarwinTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: file(PureDarwinInstaller.baseName)), content)
     }
 
+    /// Image mit angehaengtem Zustand, gepackt wie von scripts/pack_state.py
+    private func readyImage() throws -> (URL, PureDarwinProfile) {
+        let efi = try XCTUnwrap(Data(base64Encoded: "/Td6WFoAAAFpIt42AgAhARYAAAB0L+Wj5hp/AIddAD0dSrH1kNUGFNz7M3gKP9vEM3E6AjUkU8DhhD1cYox2fU2XOl04H1ZjJukLG8z+6qd6XeNDDc7G5coef3jcBnhBxjMJEBlxibPwdPhHArTp3jigp7RK9YcHklNr9rY8ESfIgxQhbtHVevM+FFNidqxZ5OVbBQj5x9qt/PtSK3TNHlq4LcSzAAAAJ3bfUwABnwGAtRgAYkvSvj4wDYsCAAAAAAFZWg=="))
+        let session = try XCTUnwrap(Data(base64Encoded: "/Td6WFoAAAFpIt42AgAhARYAAAB0L+WjAQAGc2l0enVuZwAAxFVVHQABGwcS69QXkEKZDQEAAAAAAVla"))
+        let all = content + efi + session
+        var ready = profile!
+        ready.size = Int64(all.count)
+        ready.sha256 = SHA256.hash(data: all).map { String(format: "%02x", $0) }.joined()
+        ready.state = [.init(name: PureDarwinInstaller.efiName, offset: Int64(content.count), size: Int64(efi.count), unpackedSize: 400000),
+                       .init(name: PureDarwinInstaller.sessionName, offset: Int64(content.count + efi.count), size: Int64(session.count), unpackedSize: 7)]
+        return (try image(all), ready)
+    }
+
+    func testReadyStateIsUnpackedAndRestoredByReset() throws {
+        let (url, ready) = try readyImage()
+        let state = Data(String(repeating: "zustand!", count: 50_000).utf8)
+        var last = 0.0
+        try installer().install(from: url, profiles: [profile, ready]) { last = $0 }
+        XCTAssertEqual(last, 1)
+        XCTAssertTrue(installer().hasReadyState(profiles: [ready]))
+        XCTAssertEqual(try Data(contentsOf: file(PureDarwinInstaller.efiName)), state)
+        XCTAssertEqual(try Data(contentsOf: file(PureDarwinInstaller.sessionName)), Data("sitzung".utf8))
+        for name in [PureDarwinInstaller.efiName, PureDarwinInstaller.sessionName] { try Data("alt".utf8).write(to: file(name)) }
+        XCTAssertThrowsError(try installer(space: 10).resetSession(profiles: [ready]))
+        XCTAssertEqual(try Data(contentsOf: file(PureDarwinInstaller.efiName)), Data("alt".utf8))
+        try installer().resetSession(profiles: [ready])
+        XCTAssertEqual(try Data(contentsOf: file(PureDarwinInstaller.efiName)), state)
+        XCTAssertEqual(try Data(contentsOf: file(PureDarwinInstaller.sessionName)), Data("sitzung".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file(PureDarwinInstaller.efiName + ".neu").path))
+    }
+
+    func testWrongStateLeavesNothingBehind() throws {
+        var (url, ready) = try readyImage()
+        ready.state![0].unpackedSize += 1
+        XCTAssertThrowsError(try installer().install(from: url, profiles: [ready]))
+        try assertNothingInstalled()
+    }
+
     func testSourceInAppFolderIsFound() throws {
         XCTAssertNil(installer().findSource(profiles: [profile]))
         try content.write(to: documents.appendingPathComponent("test.qcow2"))
@@ -164,6 +202,11 @@ final class PureDarwinTests: XCTestCase {
             XCTAssertEqual(list.devices(ofType: "virtio-blk-pci").count, 1)
             XCTAssertEqual(list.devices(ofType: "usb-kbd,bus=usb-bus.0").count + list.devices(ofType: "usb-kbd").count, 1)
             XCTAssertTrue(list.values(of: "-drive").contains { $0.contains(PureDarwinInstaller.sessionName) })
+            // Der mitgelieferte Zustand passt nur zu dieser Reihenfolge, sie steht genauso in scripts/guest_test.py
+            let devices = list.values(of: "-device").map { String($0.prefix { $0 != "," }) }
+            let display = list.devices(ofType: "ramfb").isEmpty ? "virtio-gpu-pci" : "ramfb"
+            XCTAssertEqual(devices, ["virtio-net-pci", display, "nec-usb-xhci", "usb-tablet", "usb-mouse", "usb-kbd",
+                                     "virtio-blk-pci", "virtio-serial", "virtserialport", "virtio-rng-pci"])
         }
     }
 

@@ -1,5 +1,30 @@
 [
   {
+    "id": "puredarwin-desktop-2026.12.1-3",
+    "name": "PureDarwin Desktop",
+    "version": "2026.12.1 (3)",
+    "fileName": "puredarwin-desktop-2026.12.1-3.qcow2",
+    "sha256": "92a730c8ee935a44be11268678189d92885fab986e1b138374fb498203eea1c1",
+    "size": 591849136,
+    "rawSha256": "7bfc8de69e4a91f5476eb477d329addeda205b1cf501ca238fba70a2e46aa2a2",
+    "sessionTemplate": "session-puredarwin-desktop-2026.12.1-2.qcow2",
+    "configTemplate": "config-puredarwin-desktop-2026.12.1-2.plist",
+    "state": [
+      {
+        "name": "efi_vars.fd",
+        "offset": 516030464,
+        "size": 75621236,
+        "unpackedSize": 646971392
+      },
+      {
+        "name": "puredarwin-session.qcow2",
+        "offset": 591651700,
+        "size": 197436,
+        "unpackedSize": 3932232
+      }
+    ]
+  },
+  {
     "id": "puredarwin-desktop-2026.12.1-2",
     "name": "PureDarwin Desktop",
     "version": "2026.12.1 (2)",

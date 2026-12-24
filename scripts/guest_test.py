@@ -37,9 +37,12 @@ class Guest:
         serial = f"tcp:127.0.0.1:{sp},server=on,wait=on"
         qmp = f"tcp:127.0.0.1:{qp},server=on,wait=off"
         if a.devices == "utm":
-            # Geraete und Reihenfolge wie UTM 5.0.9 sie aus ios/guest/config.plist erzeugt (ohne SPICE)
+            # Geraete und Reihenfolge wie UTM 5.0.9-2 sie erzeugt (UTMQemuConfiguration+Arguments.swift), nur ohne SPICE.
+            # Die Reihenfolge bestimmt die PCI-Plaetze, und ein gespeicherter Zustand passt nur zu denselben Plaetzen.
             self.cmd = [
-                a.qemu, "-nodefaults", "-vga", "none", "-device", getattr(a, "display", "virtio-gpu-pci"), "-cpu", a.cpu,
+                a.qemu, "-nodefaults", "-vga", "none",
+                "-device", "virtio-net-pci,mac=52:54:00:50:44:01,netdev=net0", "-netdev", "user,id=net0",
+                "-device", getattr(a, "display", "virtio-gpu-pci"), "-cpu", a.cpu,
                 "-smp", f"cpus={a.smp},sockets=1,cores={a.smp},threads=1",
                 "-machine", f"virt,virtualization=off,highmem={a.highmem},gic-version=3",
                 "-accel", a.accel,
@@ -48,9 +51,9 @@ class Guest:
                 "-audio", "none",
                 "-device", "nec-usb-xhci,id=usb-bus", "-device", "usb-tablet,bus=usb-bus.0",
                 "-device", "usb-mouse,bus=usb-bus.0", "-device", "usb-kbd,bus=usb-bus.0",
-                "-device", "virtio-blk-pci,drive=root,serial=pdsession,bootindex=0",
+                "-device", "virtio-blk-pci,drive=root,serial=PDSESSION,bootindex=0",
                 "-drive", f"if=none,media=disk,id=root,file.filename={disk},discard=unmap,detect-zeroes=unmap",
-                "-device", "virtio-net-pci,netdev=n0", "-netdev", "user,id=n0",
+                "-device", "virtio-serial", "-device", "virtserialport,chardev=qga,name=org.qemu.guest_agent.0", "-chardev", "null,id=qga",
                 "-device", "virtio-rng-pci",
                 "-display", "none", "-no-reboot", "-serial", serial, "-qmp", qmp,
             ] + getattr(a, "extra", [])

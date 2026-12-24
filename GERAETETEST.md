@@ -10,8 +10,8 @@ Vorher notieren: iOS-Version, kostenloses oder bezahltes Entwicklerkonto, freier
 |---|---|
 | App öffnen | Deutsche Startansicht, kein Absturz |
 | Image einrichten | Prüfung läuft durch, danach „Eingerichtet und startbereit“ |
-| „Starten“ tippen, Uhr starten | Mehrere Minuten schwarz, dann das Anmeldebild und nach dem Passwort der Desktop. Zeit bis zu beidem notieren |
-| Im Gast ausschalten, noch zweimal starten | Beide Male wieder der Desktop. Zeiten notieren |
+| „Starten“ tippen, Uhr starten | Schnellstart: Das Anmeldebild kommt ohne langes Hochfahren, nach dem Passwort der Desktop. Zeit bis zu beidem notieren. Meldet die App, dass der Schnellstart nicht geklappt hat, das notieren und noch einmal „Starten“ tippen |
+| Im Gast ausschalten, noch zweimal starten | Diesmal fährt PureDarwin ganz hoch, mehrere Minuten schwarz, dann beide Male wieder der Desktop. Zeiten notieren |
 
 Schließt sich die App beim Start von selbst, reicht wahrscheinlich der Speicher nicht, den iOS einer App gibt. Dann bitte hier aufhören und Bescheid geben. Nach 30 Minuten ohne Bild ebenfalls abbrechen.
 

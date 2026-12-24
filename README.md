@@ -8,7 +8,7 @@ Eine iPhone-App, die PureDarwin (ARM64) lokal in einer virtuellen Maschine start
 
 - iPhone mit iOS 15 oder neuer laut Paket (Ziel ist das iPhone 18 Pro), rund 5 GB frei (Image, Sitzung und bis zu 2 GB für den gespeicherten Zustand)
 - Windows-PC mit iTunes, USB-Kabel, Apple-ID
-- `PureDarwinPhone.ipa` und `puredarwin-desktop-2026.12.1-2.qcow2` (516 MB)
+- `PureDarwinPhone.ipa` und `puredarwin-desktop-2026.12.1-3.qcow2` (592 MB, enthält PureDarwin schon hochgefahren)
 
 ## App installieren
 
@@ -24,7 +24,7 @@ SideStore könnte das Erneuern ohne PC übernehmen, braucht dafür aber eine VPN
 ## Erste Sitzung
 
 1. Die `.qcow2`-Datei in „Dateien“ in den Ordner der App kopieren. Die App findet sie beim Öffnen: „Gefundenes Image einrichten“. Oder „Image auswählen“.
-2. „Tastatur im Gast“ auf Deutsch lassen, „Starten“ tippen. Am PC dauert der Start gut eine Minute, auf dem iPhone ist er noch nicht gemessen und wird deutlich länger dauern.
+2. „Tastatur im Gast“ auf Deutsch lassen, „Starten“ tippen. Beim ersten Mal setzt die App den mitgelieferten, schon hochgefahrenen Zustand fort: am PC steht das Anmeldebild nach 8 Sekunden. Klappt das nicht, sagt die App es, und der nächste Start läuft normal. Nach dem Ausschalten im Gast startet PureDarwin immer normal, am PC gut eine Minute. Auf dem iPhone ist beides noch nicht gemessen.
 3. Im Gast ein Passwort für den Benutzer festlegen. Danach erscheint der Desktop.
 4. **Pause machen:** einfach zum Home-Bildschirm wechseln oder auf Pause tippen. Die App speichert die Sitzung, danach steht auf der Startansicht „Fortsetzen“. Die App erst nach etwa 30 Sekunden ganz schließen, vorher ist das Speichern vielleicht nicht fertig.
 5. **Ganz beenden:** im Gast über das Menü ausschalten. Den Ausschaltknopf der App nur im Notfall nehmen, er zieht den Stecker, und dabei können Dateien verloren gehen.
@@ -37,7 +37,7 @@ Die Prüfliste für das echte iPhone steht in [GERAETETEST.md](GERAETETEST.md).
 
 ## Zurück zum Anfang
 
-„Auf Auslieferungszustand zurücksetzen“ löscht die Sitzung im Gast, das geprüfte Image bleibt. Die App zu löschen entfernt alles.
+„Auf Auslieferungszustand zurücksetzen“ löscht die Sitzung im Gast, das geprüfte Image bleibt. Danach geht der erste Start wieder schnell. Die App zu löschen entfernt alles.
 
 ## Entwicklung
 
@@ -50,5 +50,6 @@ Die Prüfliste für das echte iPhone steht in [GERAETETEST.md](GERAETETEST.md).
 | Desktop auf dem PC abnehmen | `py scripts/desktop_test.py --help` |
 | Shell auf dem PC abnehmen | `py scripts/guest_test.py --help` |
 | Desktop-Image bauen | WSL2 mit Nix: `scripts/wsl-setup.sh`, `scripts/wsl-build-phone.sh`, dann `scripts/make_guest.py` |
+| Schnellstart in das Image packen | `scripts/make_state.py` mit QEMU 10.0.12-utm, dann `scripts/pack_state.py`. Nötig nach jeder Änderung an QEMU oder an den Geräten der App |
 
 Platz auf dem PC: rund 50 GB für den Image-Bau, 150 GB für das vphone-Telefon. Versionen und Prüfsummen stehen in `ios/upstream.json`. Lizenzen: [NOTICE](NOTICE).
