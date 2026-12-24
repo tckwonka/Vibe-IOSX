@@ -72,6 +72,10 @@ const web = path.join(__dirname, '..', 'Web');
       assert((await call('wheel', { x: 350, y: 150, dx: 0, dy: 100, m: 0 })).done); assert.equal(await page.evaluate(() => sc.scrollTop), 0);
     }
   });
+  await t('Mausrad: schon bewegt zaehlt nicht doppelt', async () => {
+    await page.evaluate(() => sc.addEventListener('wheel', () => { sc.scrollTop += 100; }, { once: true }));
+    await call('wheel', { x: 350, y: 150, dx: 0, dy: 100, m: 0 }); assert.equal(await page.evaluate(() => sc.scrollTop), 100);
+  });
   await t('Scrollen innen, dann Seite', async () => { await call('wheel', { x: 350, y: 150, dx: 0, dy: 100, m: 0 }); assert.equal(await page.evaluate(() => sc.scrollTop), 100); await call('wheel', { x: 700, y: 300, dx: 0, dy: 200, m: 0 }); assert.equal(await page.evaluate(() => scrollY), 200); });
   await t('Fremder Rahmen', async () => {
     const s = await call('pointer', { t: 'down', x: 340, y: 260, b: 0, n: 1, m: 0 }); assert(s.frame, JSON.stringify(s)); assert.deepEqual([s.frame.ox, s.frame.oy], [305, 225]);
@@ -84,14 +88,14 @@ const web = path.join(__dirname, '..', 'Web');
   await t('Rechtsklick auf Link', async () => { const s = await call('pointer', { t: 'down', x: 20, y: 58, b: 2, n: 1, m: 0 }); assert(s.menu.link.endsWith('#ziel')); });
   await t('Befehl+Klick oeffnet neuen Tab', async () => { const s = await click(20, 58, { m: 8 }); assert(s.open.endsWith('#ziel')); assert(!page.url().includes('#')); });
   await t('Ziehen und Ablegen', async () => {
-    await call('pointer', { t: 'down', x: 670, y: 170, b: 0, n: 1, m: 0 });
-    for (const x of [680, 720, 770, 790]) await call('pointer', { t: 'move', x, y: 180, m: 0 });
-    await call('pointer', { t: 'up', x: 790, y: 180, b: 0, n: 1, m: 0 });
+    await call('pointer', { t: 'down', x: 530, y: 170, b: 0, n: 1, m: 0 });
+    for (const x of [540, 580, 620, 640]) await call('pointer', { t: 'move', x, y: 180, m: 0 });
+    await call('pointer', { t: 'up', x: 640, y: 180, b: 0, n: 1, m: 0 });
     assert.equal(await page.evaluate(() => dz.textContent), 'Fracht');
   });
   await t('Datei aus dem Desktop ablegen', async () => {
     const list = [{ name: 'b.txt', type: 'text/plain', data: 'eA==' }];
-    assert((await call('dropFiles', { x: 780, y: 190, m: 0, list })).dropped); assert.equal(await page.evaluate(() => dz.textContent), 'Datei b.txt');
+    assert((await call('dropFiles', { x: 640, y: 190, m: 0, list })).dropped); assert.equal(await page.evaluate(() => dz.textContent), 'Datei b.txt');
     await call('dropFiles', { x: 30, y: 370, m: 0, list }); assert.equal(await page.evaluate(() => fi.files[0].name), 'b.txt');
   });
   await t('Tasten folgen dem Fokus in den Rahmen', async () => {

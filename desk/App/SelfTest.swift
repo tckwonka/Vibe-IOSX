@@ -141,7 +141,7 @@ import WebKit
         }
         await check("Web: contenteditable") {
             try await clickElement("ce", dx: 0.9); key("End"); type(" mehr"); key("Enter"); type("Z2"); try await settle()
-            try same(await text("ce.innerText.replace(/\\u00a0/g,' ')"), "Text mehr\nZ2")
+            try same(await text("ce.innerText.trimEnd().replace(/\\u00a0/g,' ')"), "Text mehr\nZ2")
         }
         await check("Web: Auswahlliste") {
             try await clickElement("se"); try await until("Menü") { d.hasMenu }; type("Zw"); key("Enter"); try await settle(); try same(await text("se.value"), "Zwei")

@@ -356,9 +356,13 @@
     let prevented = false, reached = false;
     const last = (e) => { reached = true; prevented = e.defaultPrevented; e.preventDefault(); };
     addEventListener('wheel', last, { passive: false });
+    const before = [];
+    for (let e = target; e; e = parent(e)) if (e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth) before.push([e, e.scrollTop, e.scrollLeft]);
     const ok = target.dispatchEvent(ev);
     removeEventListener('wheel', last);
     if (reached ? prevented : !ok) return { done: true };
+    // Schon bewegt, von der Seite selbst oder von einem WebKit, das sich nicht abhalten laesst (iOS 26.5)
+    if (before.some(([e, t, l]) => e.scrollTop !== t || e.scrollLeft !== l)) return { done: true };
     return { done: scrollFrom(target, p.dx, p.dy) };
   }
 
