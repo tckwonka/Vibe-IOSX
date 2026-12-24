@@ -13,9 +13,14 @@ Kein macOS und kein Nachbau davon. Andere iPhone-Apps kann iOS in den Fenstern n
 | Scrollen | zwei Finger | Mausrad |
 | Fenster anordnen | an den Rand ziehen | ⌃⌥ und Pfeile |
 | Fenster wechseln, Vollbild | Menü „Fenster“ | ⌥Tab, ⌃⌘F |
+| Alles suchen, rechnen | Lupe im Dock | ⌃Leertaste oder ⌥Leertaste |
+| Alle Fenster zeigen | Menü „VibeDesk“ | ⌃↑ oder F3 |
 
 - **Text:** Kopieren gilt für das ganze iPhone, in beide Richtungen.
 - **Dateien:** „Vom iPhone holen“ und „An iPhone-App senden“ in „Dateien“. Aus anderen Apps über „Teilen“, VibeDesk. Der Ordner „Dokumente“ erscheint auch in der iPhone-App „Dateien“. Ordner aus iCloud Drive oder von einem USB-Stick lassen sich einbinden.
+- **Dateien ziehen:** in Ordner, in den Papierkorb und auf Webseiten zum Hochladen (bis 60 MB). ZIP packen und entpacken über den Rechtsklick, ⌘F sucht im Ordner.
+- **Webseite als App:** Browser-Menü, „Als App ins Dock“.
+- **Werbung:** Eine kleine eingebaute Liste sperrt bekannte Werbedienste, abschaltbar in den Einstellungen.
 - **Passwörter, Passkeys, Datumsfelder:** „Auf dem iPhone bedienen“ holt die Webseite zum direkten Berühren aufs iPhone.
 - **Maus ohne Wirkung:** AssistiveTouch in den Bedienungshilfen einschalten.
 
@@ -23,12 +28,13 @@ Kein macOS und kein Nachbau davon. Andere iPhone-Apps kann iOS in den Fenstern n
 
 | Pfad | Inhalt |
 |---|---|
-| `Core/` | Fensterlage, Textbearbeitung, Adressen, Dateinamen. Ohne UIKit, Tests laufen unter Linux |
+| `Core/` | Fensterlage, Textbearbeitung, Adressen, Dateinamen, Rechnen, ZIP-Verzeichnis. Ohne UIKit, Tests laufen unter Linux |
 | `Web/bridge.js` | Stellt Zeiger und Tasten in Webseiten nach. Läuft in einer eigenen JavaScript-Welt, die Seite sieht sie nicht |
 | `Web/page.js` | Vollbild einer Webseite füllt das Fenster |
 | `App/Desk.swift` | Monitor, iPhone, Eingaben, Austausch |
 | `App/DesktopView.swift`, `WindowView.swift` | Desktop, Dock, Menüs, Zeiger, Fenster |
 | `App/WebSurface.swift`, `Browser.swift` | Webseiten bedienen, Tabs, Downloads |
+| `App/Launcher.swift`, `SmallApps.swift` | Suche, Fensterübersicht, Notizen, Rechner, ZIP |
 | `App/Phone.swift`, `KeySink.swift`, `MouseInput.swift` | Trackpad, Tastatur, Maus |
 | `App/SelfTest.swift` | Bedient den Desktop im Simulator, nur in Debug-Builds |
 
@@ -41,12 +47,12 @@ Kein macOS und kein Nachbau davon. Andere iPhone-Apps kann iOS in den Fenstern n
 | Zweck | Befehl |
 |---|---|
 | Rechenkern | `swift test --package-path desk/Core`, ohne Swift: `docker run --rm -v "$PWD/desk/Core:/s" -w /s swift:6.2-noble swift test` |
-| Bedienung von Webseiten | `node desk/WebTests/test.js` (braucht Playwright) |
+| Bedienung von Webseiten | `node desk/WebTests/test.js` (braucht Playwright), `BROWSER=webkit` nimmt WebKit |
 | IPA und Simulator | GitHub Actions „VibeDesk bauen und testen“, startet beim Hochladen von selbst |
 
 ## Grenzen
 
-- Wechselt man auf dem iPhone die App, zeigt der Monitor laut Apple-Dokumentation nicht mehr unseren Inhalt. Danach geht es an derselben Stelle weiter.
+- Wechselt man auf dem iPhone die App, zeigt der Monitor vermutlich das gespiegelte iPhone statt des Desktops (Angabe aus einem ähnlichen Projekt, eigener Nachweis steht aus).
 - Inhalte fremder Stylesheets sind für die Seite gesperrt, dort fehlen Effekte beim Überfahren mit dem Zeiger.
-- Ziehen und Ablegen innerhalb von Webseiten geht noch nicht.
+- ZIP: keine verschlüsselten Archive.
 - Mit kostenloser Apple-ID muss die App alle 7 Tage erneuert werden.
