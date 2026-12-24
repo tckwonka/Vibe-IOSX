@@ -9,3 +9,4 @@
 *.p12
 *.mobileprovision
 *.mobiledevicepairing
+!/ios/overlay/Platform/iOS/PureDarwin/PureDarwinData/session-*.qcow2

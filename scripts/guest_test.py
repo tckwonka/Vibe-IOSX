@@ -33,20 +33,39 @@ class Guest:
     def __init__(self, a, disk, vars_fd, out, tag):
         self.log = open(out / f"serial-{tag}.log", "wb")
         sp, qp = free_port(), free_port()
-        self.cmd = [
-            a.qemu, "-machine", f"virt,gic-version=3,highmem={a.highmem}", "-cpu", a.cpu,
-            "-accel", a.accel, "-smp", str(a.smp), "-m", str(a.memory),
-            "-boot", "order=c,strict=on",
-            "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={a.firmware}",
-            "-drive", f"if=pflash,format=raw,unit=1,file={vars_fd}",
-            "-drive", f"id=root,if=none,format=qcow2,file={disk}",
-            "-device", "virtio-blk-pci,drive=root,bootindex=1", "-device", "ramfb",
-            "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0,romfile=",
-            "-device", "qemu-xhci", "-device", "usb-kbd", "-device", "usb-tablet",
-            "-display", "none", "-no-reboot",
-            "-serial", f"tcp:127.0.0.1:{sp},server=on,wait=on",
-            "-qmp", f"tcp:127.0.0.1:{qp},server=on,wait=off",
-        ]
+        serial = f"tcp:127.0.0.1:{sp},server=on,wait=on"
+        qmp = f"tcp:127.0.0.1:{qp},server=on,wait=off"
+        if a.devices == "utm":
+            # Geraete und Reihenfolge wie UTM 5.0.9 sie aus ios/guest/config.plist erzeugt (ohne SPICE)
+            self.cmd = [
+                a.qemu, "-nodefaults", "-vga", "none", "-device", "ramfb", "-cpu", a.cpu,
+                "-smp", f"cpus={a.smp},sockets=1,cores={a.smp},threads=1",
+                "-machine", f"virt,virtualization=off,highmem={a.highmem},gic-version=3",
+                "-accel", a.accel,
+                "-drive", f"if=pflash,format=raw,unit=0,file.filename={a.firmware},file.locking=off,readonly=on",
+                "-drive", f"if=pflash,unit=1,file.filename={vars_fd}", "-m", str(a.memory),
+                "-audio", "none",
+                "-device", "nec-usb-xhci,id=usb-bus", "-device", "usb-tablet,bus=usb-bus.0",
+                "-device", "usb-mouse,bus=usb-bus.0", "-device", "usb-kbd,bus=usb-bus.0",
+                "-device", "virtio-blk-pci,drive=root,serial=pdsession,bootindex=0",
+                "-drive", f"if=none,media=disk,id=root,file.filename={disk},discard=unmap,detect-zeroes=unmap",
+                "-device", "virtio-net-pci,netdev=n0", "-netdev", "user,id=n0",
+                "-device", "virtio-rng-pci",
+                "-display", "none", "-no-reboot", "-serial", serial, "-qmp", qmp,
+            ]
+        else:
+            self.cmd = [
+                a.qemu, "-machine", f"virt,gic-version=3,highmem={a.highmem}", "-cpu", a.cpu,
+                "-accel", a.accel, "-smp", str(a.smp), "-m", str(a.memory),
+                "-boot", "order=c,strict=on",
+                "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={a.firmware}",
+                "-drive", f"if=pflash,format=raw,unit=1,file={vars_fd}",
+                "-drive", f"id=root,if=none,format=qcow2,file={disk}",
+                "-device", "virtio-blk-pci,drive=root,bootindex=1", "-device", "ramfb",
+                "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0,romfile=",
+                "-device", "qemu-xhci", "-device", "usb-kbd", "-device", "usb-tablet",
+                "-display", "none", "-no-reboot", "-serial", serial, "-qmp", qmp,
+            ]
         self.err = open(out / f"qemu-{tag}.log", "wb")
         self.start = time.time()
         self.proc = subprocess.Popen(self.cmd, stdout=self.err, stderr=self.err)
@@ -162,6 +181,7 @@ def main():
     p.add_argument("--out", required=True)
     p.add_argument("--cpu", default="neoverse-n2")
     p.add_argument("--accel", default="tcg,thread=multi")
+    p.add_argument("--devices", default="reference", choices=["reference", "utm"])
     p.add_argument("--highmem", default="on", choices=["on", "off"])
     p.add_argument("--smp", type=int, default=4)
     p.add_argument("--memory", type=int, default=4096)

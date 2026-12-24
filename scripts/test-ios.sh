@@ -1,0 +1,40 @@
+#!/bin/bash
+# Baut die App fuer den Simulator, laeuft die Tests und startet auf Wunsch einen echten Gast darin.
+# Aufruf: test-ios.sh <arbeitsordner> <ausgabeordner> [gast.qcow2]
+set -uo pipefail
+WORK=$1; mkdir -p "$2"; OUT=$(cd "$2" && pwd); GUEST=${3:-}; ROOT=$(cd "$(dirname "$0")/.." && pwd)
+"$ROOT/scripts/prepare-ios.sh" ios_simulator "$WORK" || exit 1
+cd "$WORK"
+UDID=$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+d = json.load(sys.stdin)["devices"]
+for r in sorted((r for r in d if ".iOS-" in r), key=lambda r: [int(x) for x in r.rsplit("iOS-", 1)[1].split("-")], reverse=True):
+    p = [x for x in d[r] if x["name"].startswith("iPhone") and "Pro" in x["name"]] or [x for x in d[r] if x["name"].startswith("iPhone")]
+    if p: print(p[0]["udid"]); print(r, p[0]["name"], file=sys.stderr); break')
+[ -n "$UDID" ] || { echo "kein iPhone-Simulator"; exit 1; }
+DD="$WORK/dd"
+xc() { xcodebuild "$1" -project UTM.xcodeproj -scheme iOS -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DD" \
+  -skipPackagePluginValidation -collect-test-diagnostics never PRODUCT_BUNDLE_PREFIX=com.utmapp.test ARCHS=arm64 CODE_SIGNING_ALLOWED=NO "${@:2}"; }
+xc build-for-testing > "$OUT/sim-build.log" 2>&1 || { grep -E 'error:|FAILED' "$OUT/sim-build.log" | sort -u | head -40; exit 1; }
+RC=0
+xc test-without-building -resultBundlePath "$OUT/unit.xcresult" -only-testing:UTMTests-iOS/PureDarwinTests \
+  -only-testing:UTMTests-iOS/QemuArgumentsTests -only-testing:UTMUITests-iOS/PureDarwinUITests/testHomeScreenAndAdvancedSettings \
+  > "$OUT/sim-test.log" 2>&1 || RC=1
+if [ -n "$GUEST" ]; then
+  xcrun simctl boot "$UDID" 2>/dev/null; xcrun simctl bootstatus "$UDID" >/dev/null
+  APP=$(find "$DD/Build/Products" -maxdepth 2 -name 'UTM*.app' | head -1); ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
+  xcrun simctl install "$UDID" "$APP"
+  DOCS="$(xcrun simctl get_app_container "$UDID" "$ID" data)/Documents"; mkdir -p "$DOCS"; cp "$GUEST" "$DOCS/"
+  xc test-without-building -resultBundlePath "$OUT/guest.xcresult" -only-testing:UTMUITests-iOS/PureDarwinUITests/testGuestBoots \
+    > "$OUT/sim-guest.log" 2>&1 || RC=1
+  DOCS="$(xcrun simctl get_app_container "$UDID" "$ID" data)/Documents"
+  cp "$DOCS"/PureDarwin.utm/Data/debug.log "$OUT/guest-qemu.log" 2>/dev/null; ls -la "$DOCS" "$DOCS/PureDarwin.utm/Data" > "$OUT/guest-files.txt" 2>&1
+fi
+for r in unit guest; do
+  [ -d "$OUT/$r.xcresult" ] || continue
+  xcrun xcresulttool export attachments --path "$OUT/$r.xcresult" --output-path "$OUT/$r-bilder" >/dev/null 2>&1
+  xcrun xcresulttool get test-results summary --path "$OUT/$r.xcresult" > "$OUT/$r-summary.json" 2>/dev/null
+  tar -czf "$OUT/$r.xcresult.tgz" -C "$OUT" "$r.xcresult"; rm -rf "$OUT/$r.xcresult"
+done
+grep -hE "Test Case .*(passed|failed|skipped)|error:" "$OUT"/sim-*.log | sort -u | tail -80
+exit $RC

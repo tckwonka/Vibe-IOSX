@@ -1,0 +1,13 @@
+[
+  {
+    "id": "puredarwin-minimal-2026.12.1",
+    "name": "PureDarwin Konsole",
+    "version": "2026.12.1",
+    "fileName": "puredarwin-minimal-2026.12.1.qcow2",
+    "sha256": "3ebf1197e2e03493849f83af483cf9f22139bde51a3026a0afd62ee2d451943c",
+    "size": 129516544,
+    "rawSha256": "52c6f6b67cedbbdb855f596346e07787d203220f37aa6c99675d04825d8e41b2",
+    "sessionTemplate": "session-puredarwin-minimal-2026.12.1.qcow2",
+    "configTemplate": "config-puredarwin-minimal-2026.12.1.plist"
+  }
+]

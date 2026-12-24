@@ -21,5 +21,6 @@ if ! ls -d "$WORK/sysroot-$PLATFORM-arm64" >/dev/null 2>&1; then
 fi
 for p in "$ROOT"/ios/patches/*.patch; do [ -e "$p" ] || continue; echo "Patch $(basename "$p")"; git -C "$WORK" apply --whitespace=nowarn "$p"; done
 [ -d "$ROOT/ios/overlay" ] && cp -R "$ROOT/ios/overlay/." "$WORK/"
+python3 "$ROOT/ios/register_files.py" "$WORK"
 echo "PRODUCT_BUNDLE_PREFIX = $(val bundle_prefix)" > "$WORK/CodeSigning.xcconfig"
 ls -d "$WORK"/sysroot-*

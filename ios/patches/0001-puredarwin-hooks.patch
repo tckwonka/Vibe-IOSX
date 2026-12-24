@@ -1,0 +1,87 @@
+diff --git a/Configuration/UTMConfiguration.swift b/Configuration/UTMConfiguration.swift
+index abfe347..8039f54 100644
+--- a/Configuration/UTMConfiguration.swift
++++ b/Configuration/UTMConfiguration.swift
+@@ -203,10 +203,15 @@ extension UTMConfiguration {
+         let dataFileURLs = try fileManager.contentsOfDirectory(at: dataURL, includingPropertiesForKeys: nil)
+         try await Task.detached {
+             for dataFileURL in dataFileURLs {
+-                if !existingNames.contains(dataFileURL.lastPathComponent) {
++                if !existingNames.contains(dataFileURL.lastPathComponent) && !Self.isProtectedFile(dataFileURL.lastPathComponent) {
+                     try FileManager.default.removeItem(at: dataFileURL)
+                 }
+             }
+         }.value
+     }
++
++    /// Files that belong to the PureDarwin guest without being listed as a drive.
++    static func isProtectedFile(_ name: String) -> Bool {
++        name == "puredarwin-base.qcow2" || name == "puredarwin-profile.txt"
++    }
+ }
+diff --git a/Platform/iOS/Display/VMDisplayMetalViewController.m b/Platform/iOS/Display/VMDisplayMetalViewController.m
+index 1bf3e36..5895d25 100644
+--- a/Platform/iOS/Display/VMDisplayMetalViewController.m
++++ b/Platform/iOS/Display/VMDisplayMetalViewController.m
+@@ -322,7 +322,7 @@ static const NSInteger kResizeTimeoutSecs = 5;
+     }
+     [self loadViewIfNeeded];
+     _isTouchpadShown = isTouchpadShown;
+-    if (@available(iOS 27.1, *)) {
++    if (@available(iOS 26.0, *)) {
+         if (isTouchpadShown && !self.touchpadView) {
+             VMTouchpadView *touchpad = [[VMTouchpadView alloc] initWithTarget:self];
+             touchpad.translatesAutoresizingMaskIntoConstraints = NO;
+diff --git a/Platform/iOS/UTMSingleWindowView.swift b/Platform/iOS/UTMSingleWindowView.swift
+index 4b59e06..0187d4a 100644
+--- a/Platform/iOS/UTMSingleWindowView.swift
++++ b/Platform/iOS/UTMSingleWindowView.swift
+@@ -46,7 +46,11 @@ struct UTMSingleWindowView: View {
+                 #if WITH_REMOTE
+                 RemoteContentView(remoteClientState: data!.remoteClient.state).environmentObject(data!)
+                 #else
++                #if os(visionOS)
+                 ContentView().environmentObject(data!)
++                #else
++                PureDarwinHomeView().environmentObject(data!)
++                #endif
+                 #endif
+             } else {
+                 VStack {
+diff --git a/Platform/iOS/VMSessionState.swift b/Platform/iOS/VMSessionState.swift
+index 0c50f14..acfa47b 100644
+--- a/Platform/iOS/VMSessionState.swift
++++ b/Platform/iOS/VMSessionState.swift
+@@ -136,6 +136,8 @@ import SwiftUI
+             }
+         }
+         if isExternal {
++            // PureDarwin: a single guest display is shown on both screens
++            windowDeviceMap[window] = filtered.first
+             return // no serial device for external display
+         }
+         for device in devices {
+@@ -228,7 +230,8 @@ extension VMSessionState: UTMSpiceIODelegate {
+                         // prefer the primary display for the primary window
+                         continue
+                     }
+-                    if windowId != primaryWindow && display.isPrimaryDisplay {
++                    let isMirrored = windowId == externalWindowBinding?.wrappedValue.id && qemuConfig.displays.count == 1
++                    if windowId != primaryWindow && display.isPrimaryDisplay && !isMirrored {
+                         // don't assign primary display to non-primary window either
+                         continue
+                     }
+diff --git a/Platform/iOS/VMWindowView.swift b/Platform/iOS/VMWindowView.swift
+index fc4e22b..c8bdbe3 100644
+--- a/Platform/iOS/VMWindowView.swift
++++ b/Platform/iOS/VMWindowView.swift
+@@ -102,6 +102,9 @@ struct VMWindowView: View {
+                 }
+             }.background(Color.black)
+             .modifier(InputDeckModifier(state: $state))
++            #if !WITH_REMOTE && !os(visionOS)
++            .modifier(ExternalDisplayDeckModifier(isInteractive: isInteractive, state: $state))
++            #endif
+             .ignoresSafeArea()
+             #if !os(visionOS)
+             if isInteractive && state.isRunning {

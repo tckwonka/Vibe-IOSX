@@ -1,0 +1,158 @@
+// PureDarwin Phone, Apache-2.0. Ergaenzung zu UTM, siehe NOTICE.
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Startansicht: einrichten, starten, zuruecksetzen. Die volle UTM-Oberflaeche bleibt unter "Erweitert".
+@MainActor
+struct PureDarwinHomeView: View {
+    @EnvironmentObject private var data: UTMData
+    @State private var profiles: [PureDarwinProfile] = []
+    @State private var isImporterShown = false
+    @State private var isAdvancedShown = false
+    @State private var isResetShown = false
+    @State private var progress: Double?
+    @State private var importTask: Task<Void, Never>?
+    @State private var message: String?
+    @State private var isInstalled = false
+    @State private var source: URL?
+
+    private var installer: PureDarwinInstaller {
+        PureDarwinInstaller(documents: UTMData.defaultStorageUrl, resources: Bundle.main.resourceURL!)
+    }
+
+    private var guest: VMData? {
+        data.virtualMachines.first { $0.pathUrl.lastPathComponent == PureDarwinInstaller.bundleName }
+    }
+
+    var body: some View {
+        NavigationView {
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("PureDarwin").font(.largeTitle.bold()).accessibilityIdentifier("pd.title")
+                        Text(isInstalled ? "Eingerichtet und startbereit" : "Noch nicht eingerichtet")
+                            .foregroundColor(.secondary).accessibilityIdentifier("pd.status")
+                    }.padding(.vertical, 6)
+                    if let progress = progress {
+                        ProgressView(value: progress) { Text("Image wird kopiert und geprüft") }
+                        Button("Abbrechen", role: .cancel) { importTask?.cancel() }.accessibilityIdentifier("pd.cancel")
+                    } else if isInstalled {
+                        Button { start() } label: { Label("Starten", systemImage: "play.fill").font(.headline) }
+                            .disabled(guest == nil).accessibilityIdentifier("pd.start")
+                    } else {
+                        if let source = source {
+                            Button { startImport(source) } label: { Label("Gefundenes Image einrichten", systemImage: "checkmark.circle").font(.headline) }
+                                .accessibilityIdentifier("pd.setup")
+                        }
+                        Button { isImporterShown = true } label: { Label("Image auswählen", systemImage: "square.and.arrow.down").font(.headline) }
+                            .accessibilityIdentifier("pd.import")
+                    }
+                }
+                Section("Unterstütztes Image") {
+                    ForEach(profiles) { profile in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(profile.name) \(profile.version)")
+                            Text(profile.fileName).font(.caption).foregroundColor(.secondary)
+                            Text(ByteCountFormatter.string(fromByteCount: profile.size, countStyle: .file)).font(.caption).foregroundColor(.secondary)
+                        }.accessibilityElement(children: .combine).accessibilityIdentifier("pd.profile.\(profile.id)")
+                    }
+                }
+                Section("Betriebsart") {
+                    #if WITH_JIT
+                    Label(Main.jitAvailable ? "Schnell (JIT aktiv)" : "JIT ist nicht aktiv. Starte die App über StikDebug.", systemImage: "bolt")
+                    #else
+                    Label("Ohne JIT. Startet immer, ist aber langsamer.", systemImage: "tortoise")
+                    #endif
+                }.accessibilityIdentifier("pd.engine")
+                Section {
+                    if isInstalled {
+                        Button("Auf Auslieferungszustand zurücksetzen", role: .destructive) { isResetShown = true }
+                            .accessibilityIdentifier("pd.reset")
+                    }
+                    Button("Erweiterte Einstellungen") { isAdvancedShown = true }.accessibilityIdentifier("pd.advanced")
+                }
+            }
+            .navigationBarHidden(true)
+        }
+        .navigationViewStyle(.stack)
+        .disabled(data.busy)
+        .fileImporter(isPresented: $isImporterShown, allowedContentTypes: [.data]) { result in
+            switch result {
+            case .success(let url): startImport(url)
+            case .failure(let error): message = error.localizedDescription
+            }
+        }
+        .fullScreenCover(isPresented: $isAdvancedShown) {
+            ZStack(alignment: .bottom) {
+                ContentView().environmentObject(data)
+                Button("Zurück zu PureDarwin") { isAdvancedShown = false }
+                    .buttonStyle(.borderedProminent).padding().accessibilityIdentifier("pd.back")
+            }
+        }
+        .alert("PureDarwin", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(message ?? "") }
+        .confirmationDialog("Alle Dateien und Einstellungen in PureDarwin werden gelöscht. Das lässt sich nicht rückgängig machen.", isPresented: $isResetShown, titleVisibility: .visible) {
+            Button("Zurücksetzen", role: .destructive) { reset() }
+        }
+        .task { await refresh() }
+    }
+
+    private func refresh() async {
+        do {
+            profiles = try PureDarwinInstaller.profiles(in: Bundle.main.resourceURL!)
+        } catch {
+            message = error.localizedDescription
+        }
+        isInstalled = installer.isInstalled
+        source = installer.findSource(profiles: profiles)
+        await data.listRefresh()
+    }
+
+    private func start() {
+        guard let guest = guest else { return }
+        data.run(vm: guest)
+    }
+
+    private func startImport(_ url: URL) {
+        let installer = self.installer, profiles = self.profiles
+        progress = 0
+        UIApplication.shared.isIdleTimerDisabled = true
+        importTask = Task {
+            let work = Task.detached(priority: .userInitiated) {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                var last = 0.0
+                try installer.install(from: url, profiles: profiles) { value in
+                    guard value - last > 0.01 || value >= 1 else { return }
+                    last = value
+                    Task { @MainActor in if progress != nil { progress = value } }
+                }
+            }
+            do {
+                try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+            } catch is CancellationError {
+                message = "Der Import wurde abgebrochen. Es wurde nichts verändert."
+            } catch {
+                message = error.localizedDescription
+            }
+            progress = nil
+            importTask = nil
+            UIApplication.shared.isIdleTimerDisabled = false
+            await refresh()
+        }
+    }
+
+    private func reset() {
+        do {
+            guard guest?.state ?? .stopped == .stopped else {
+                message = "Bitte fahre PureDarwin zuerst herunter."
+                return
+            }
+            try installer.resetSession(profiles: profiles)
+            message = "PureDarwin ist zurückgesetzt."
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+}
