@@ -25,6 +25,18 @@ struct PureDarwinHomeView: View {
     }
 
     var body: some View {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "PDOriginal") {
+            ContentView()
+        } else {
+            home
+        }
+        #else
+        home
+        #endif
+    }
+
+    private var home: some View {
         NavigationView {
             List {
                 Section {

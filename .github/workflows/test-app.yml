@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       guest: {description: "PureDarwin-Minimalimage in der App starten", type: boolean, default: true}
+      diag: {description: "Nur Fehlersuche statt Tests", type: boolean, default: false}
       request_id: {description: "Kennung des Auftrags", type: string, default: manuell}
 permissions: {contents: read}
 concurrency: {group: "test-app-${{ github.ref }}", cancel-in-progress: true}
@@ -26,7 +27,7 @@ jobs:
           # Das Profil wird passend zu diesem qemu-img neu erzeugt, weil die Kompression je Version abweichen kann.
           python3 scripts/make_guest.py --image "$RUNNER_TEMP/$N" --sha256 52c6f6b67cedbbdb855f596346e07787d203220f37aa6c99675d04825d8e41b2 --id puredarwin-minimal-2026.12.1 --name "PureDarwin Konsole" --version 2026.12.1 --out "$RUNNER_TEMP/guest"
       - name: Bauen und testen
-        env: {GH_TOKEN: "${{ github.token }}"}
+        env: {GH_TOKEN: "${{ github.token }}", DIAG: "${{ inputs.diag }}"}
         run: ./scripts/test-ios.sh "$RUNNER_TEMP/utm" "$RUNNER_TEMP/out" $(ls "$RUNNER_TEMP"/guest/*.qcow2 2>/dev/null)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

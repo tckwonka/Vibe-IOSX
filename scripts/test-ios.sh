@@ -19,13 +19,28 @@ DD="$WORK/dd"
 xc() { xcodebuild "$1" -project UTM.xcodeproj -scheme iOS -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DD" \
   -skipPackagePluginValidation -collect-test-diagnostics never PRODUCT_BUNDLE_PREFIX=com.utmapp.test ARCHS=arm64 CODE_SIGNING_ALLOWED=NO "${@:2}"; }
 xc build-for-testing > "$OUT/sim-build.log" 2>&1 || { grep -E 'error:|FAILED' "$OUT/sim-build.log" | sort -u | head -40; exit 1; }
+APP=$(find "$DD/Build/Products" -maxdepth 2 -name 'UTM*.app' | head -1)
+if [ "${DIAG:-}" = true ]; then
+  xcrun simctl list devices available > "$OUT/simulatoren.txt"
+  OLD=$(python3 - "$OUT/simulatoren.txt" <<'PY'
+import re, sys
+runtime = ""
+for line in open(sys.argv[1]):
+    if line.startswith("--"): runtime = line
+    m = re.search(r"iPhone.*\(([0-9A-F-]{36})\)", line)
+    if m and "iOS 26" in runtime: print(m.group(1)); break
+PY
+)
+  bash "$ROOT/scripts/diag-sim.sh" "$APP" "$OUT" "$UDID" $OLD
+  exit 0
+fi
 RC=0
 xc test-without-building -resultBundlePath "$OUT/unit.xcresult" -only-testing:UTMTests-iOS/PureDarwinTests \
   -only-testing:UTMTests-iOS/QemuArgumentsTests -only-testing:UTMUITests-iOS/PureDarwinUITests/testHomeScreenAndAdvancedSettings \
   > "$OUT/sim-test.log" 2>&1 || RC=1
 if [ -n "$GUEST" ]; then
   xcrun simctl boot "$UDID" 2>/dev/null; xcrun simctl bootstatus "$UDID" >/dev/null
-  APP=$(find "$DD/Build/Products" -maxdepth 2 -name 'UTM*.app' | head -1); ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
+  ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
   xcrun simctl install "$UDID" "$APP"
   DOCS="$(xcrun simctl get_app_container "$UDID" "$ID" data)/Documents"; mkdir -p "$DOCS"; cp "$GUEST" "$DOCS/"
   xc test-without-building -resultBundlePath "$OUT/guest.xcresult" -only-testing:UTMUITests-iOS/PureDarwinUITests/testGuestBoots \
