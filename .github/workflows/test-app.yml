@@ -1,13 +1,14 @@
 name: App im Simulator testen
-run-name: "App-Test ${{ inputs.request_id }}"
+run-name: "App-Test ${{ inputs.engine }} ${{ inputs.request_id }}"
 on:
   workflow_dispatch:
     inputs:
       guest: {description: "PureDarwin-Minimalimage in der App starten", type: boolean, default: true}
+      engine: {description: "jit oder tcti (ohne JIT, wie auf dem iPhone)", type: choice, options: [jit, tcti], default: jit}
       diag: {description: "Nur Fehlersuche statt Tests", type: boolean, default: false}
       request_id: {description: "Kennung des Auftrags", type: string, default: manuell}
 permissions: {contents: read}
-concurrency: {group: "test-app-${{ github.ref }}", cancel-in-progress: true}
+concurrency: {group: "test-app-${{ github.ref }}-${{ inputs.engine }}", cancel-in-progress: true}
 jobs:
   test:
     runs-on: xcode-27
@@ -29,7 +30,7 @@ jobs:
           # Das Profil wird passend zu diesem qemu-img neu erzeugt, weil die Kompression je Version abweichen kann.
           python3 scripts/make_guest.py --image "$RUNNER_TEMP/$N" --sha256 "$(shasum -a 256 "$RUNNER_TEMP/$N" | cut -d' ' -f1)" --id puredarwin-minimal-2026.12.1 --display ramfb --name "PureDarwin Konsole" --version 2026.12.1 --out "$RUNNER_TEMP/guest"
       - name: Bauen und testen
-        env: {GH_TOKEN: "${{ github.token }}", DIAG: "${{ inputs.diag }}"}
+        env: {GH_TOKEN: "${{ github.token }}", DIAG: "${{ inputs.diag }}", ENGINE: "${{ inputs.engine }}"}
         run: ./scripts/test-ios.sh "$RUNNER_TEMP/utm" "$RUNNER_TEMP/out" $(ls "$RUNNER_TEMP"/guest/*.qcow2 2>/dev/null)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

@@ -7,6 +7,7 @@
   "sysroots": {
     "ios-tci": {"artifact": 14413078719, "sha256": "6becfd32c8512ac6cb40586296d0f7ee8b7f704a4517a2ee4c045525a17788ca"},
     "ios": {"artifact": 14412813611, "sha256": "7793bd74af863b48226b63bca88a94c520dd3c8ee905836a515333f1923be4b3"},
+    "ios_simulator-tci": {"artifact": 14414043482, "sha256": "eb0b34fc6396759598d25cd5848b8448c346cfaffef09134ac34222ba8f4d559"},
     "ios_simulator": {"artifact": 14414528438, "sha256": "7fb4a404432c18ae11171b49e7d7fabe342b869b8a17cc87e711cbb3a1a87dbe"}
   },
   "qemu": {"version": "10.0.12-utm", "sha256": "7c9605290b34152debb842e965a55d2e4fbba4793e536ab677b4027e5dc0ba1a"},

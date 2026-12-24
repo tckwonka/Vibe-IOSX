@@ -3,7 +3,12 @@
 # Aufruf: test-ios.sh <arbeitsordner> <ausgabeordner> [gast.qcow2]
 set -uo pipefail
 WORK=$1; mkdir -p "$2"; OUT=$(cd "$2" && pwd); GUEST=${3:-}; ROOT=$(cd "$(dirname "$0")/.." && pwd)
-"$ROOT/scripts/prepare-ios.sh" ios_simulator "$WORK" || exit 1
+# ENGINE=tcti nimmt die Engine ohne JIT, die auch in der IPA "se" steckt
+if [ "${ENGINE:-jit}" = tcti ]; then
+  "$ROOT/scripts/prepare-ios.sh" ios_simulator-tci "$WORK" && mv "$WORK/sysroot-ios_simulator-tci-arm64" "$WORK/sysroot-ios_simulator-arm64" || exit 1
+else
+  "$ROOT/scripts/prepare-ios.sh" ios_simulator "$WORK" || exit 1
+fi
 cd "$WORK"
 UDID=$(xcrun simctl list devices available -j | python3 -c '
 import json, re, sys

@@ -56,7 +56,7 @@ final class PureDarwinUITests: XCTestCase {
         snapshot("installed")
         start.tap()
         var shown = 0, last = 0, same = 0
-        for i in 1...30 {
+        for i in 1...90 {
             sleep(10)
             snapshot(String(format: "boot-%03d", i * 10))
             XCTAssertEqual(app.state, .runningForeground)
