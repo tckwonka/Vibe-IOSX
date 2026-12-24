@@ -6,9 +6,9 @@ Eine iPhone-App, die PureDarwin (ARM64) lokal in einer virtuellen Maschine start
 
 ## Was du brauchst
 
-- iPhone mit iOS 15 oder neuer laut Paket (Ziel ist das iPhone 18 Pro), rund 3 GB frei
+- iPhone mit iOS 15 oder neuer laut Paket (Ziel ist das iPhone 18 Pro), rund 5 GB frei (Image, Sitzung und bis zu 2 GB für den gespeicherten Zustand)
 - Windows-PC mit iTunes, USB-Kabel, Apple-ID
-- `PureDarwinPhone.ipa` und `puredarwin-desktop-2026.12.1-2.qcow2` (515 MB)
+- `PureDarwinPhone.ipa` und `puredarwin-desktop-2026.12.1-2.qcow2` (516 MB)
 
 ## App installieren
 
@@ -23,7 +23,8 @@ Mit kostenloser Apple-ID muss die App alle 7 Tage in SideStore erneuert werden, 
 1. Die `.qcow2`-Datei in „Dateien“ in den Ordner der App kopieren. Die App findet sie beim Öffnen: „Gefundenes Image einrichten“. Oder „Image auswählen“.
 2. „Tastatur im Gast“ auf Deutsch lassen, „Starten“ tippen. Am PC dauert der Start gut eine Minute, auf dem iPhone ist er noch nicht gemessen und wird deutlich länger dauern.
 3. Im Gast ein Passwort für den Benutzer festlegen. Danach erscheint der Desktop.
-4. **Zum Beenden immer im Gast über das Menü ausschalten**, sonst können Dateien verloren gehen.
+4. **Pause machen:** einfach zum Home-Bildschirm wechseln oder auf Pause tippen. Die App speichert die Sitzung, danach steht auf der Startansicht „Fortsetzen“. Die App erst nach etwa 30 Sekunden ganz schließen, vorher ist das Speichern vielleicht nicht fertig.
+5. **Ganz beenden:** im Gast über das Menü ausschalten. Den Ausschaltknopf der App nur im Notfall nehmen, er zieht den Stecker, und dabei können Dateien verloren gehen.
 
 @ liegt auf der rechten Wahltaste + L, wie am Mac. Mit einem Monitor an USB-C zeigt der Monitor den Gast und das iPhone wird Trackpad und Tastatur.
 

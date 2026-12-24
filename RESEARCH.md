@@ -49,9 +49,19 @@ Jeder Eintrag trennt Upstream-Angabe, eigenen Test und Annahme.
 - **Abnahme in QEMU auf dem PC: PASS** (`scripts/desktop_test.py --german`, Image `92462f82…1555`): Anmeldebild nach 71 s, Desktop nach Passwortvergabe, Datei in nano mit Umlauten, @, €, Klammern und den übrigen Sonderzeichen byteweise gleich, Ausschalten über das Menü, zweiter Start, Datei ergänzt und nach dem Ausschalten im Dateisystem gefunden. Nach der Anmeldung sind bei 2 GB rund 1,2 GB frei.
 - Dieselbe Abnahme mit dem verpackten Image `51acf133…518b`: PASS auch mit 1,5 GB und mit 1 GB Speicher. Mit 1 GB bleiben nur rund 190 MB frei, die App bleibt bei 2 GB.
 - Von Hand über QEMU-Eingaben geprüft, an Bildern abgelesen: Texteditor mit „Grüße @“, Kopieren und Einfügen mit Befehl+C und Befehl+V, Rechtsklickmenü und Mausrad gehen.
-- **FAIL: Fenster ziehen.** Das Fenster folgt nur der ersten Bewegung. Laut Quelltext führt der Gast einen gemeinsamen Tastenzustand für Tablet und Maus. UTM gibt ihm beide Geräte, und QEMU schickt die Taste an das eine und die Bewegung an das andere. Jede Bewegung wirkt dann wie Loslassen. Korrektur: `scripts/guest-patches/0002`, noch nicht gebaut und nicht getestet.
-- Die Uhr im Gast geht eine Stunde nach, weil das Image auf UTC steht. Korrektur: `0003`, ebenfalls noch nicht gebaut.
+- Gefunden und behoben: Fenster folgten beim Ziehen nur der ersten Bewegung. Der Gast führte einen gemeinsamen Tastenzustand für Tablet und Maus, UTM gibt ihm beide Geräte. Jede Bewegung wirkte wie Loslassen (`guest-patches/0002`).
+- Gefunden und behoben: Die Uhr stand auf UTC, weil dem ARM-Image die Zeitzonendaten fehlten (`0003`, jetzt Europe/Berlin).
+- **Zweite Fassung, Image `7bfc8de6…a2a2`, verpackt `c88142f3…f55c` (516 MB): komplette Abnahme PASS** mit 2 GB, zusätzlich mit Fensterziehen (+240/-128 Punkte wie erwartet) und Zeitzone CET. Anmeldebild nach 65 s, zweiter Start nach 71 s am Desktop.
 - Das offizielle ARM64-Image für das ThinkPad X13s startet in QEMU nicht (Kernel bleibt sofort stehen) und taugt nicht als Ersatz.
+
+## 24.12.2026 · Anhalten und Fortsetzen
+
+- Upstream: UTM speichert die laufende Sitzung mit `savevm`, sobald die App in den Hintergrund geht oder pausiert wird, und lädt sie beim nächsten Start.
+- Eigener Test in QEMU (`scripts/resume_test.py`): speichern 4 s, nach dem Neustart von QEMU antwortet die Shell nach 2,4 s. Offener Editor, Shell-Variable und Datei sind da, Ausschalten ist sauber. Zum Vergleich: Kaltstart bis zum Desktop 71 bis 89 s.
+- Problem: Die Uhr im Gast blieb um die Pause zurück. Korrektur `guest-patches/0004`: Der Plattformtreiber vergleicht alle 5 s mit der Hardware-Uhr. Danach gemessen: 0 bis 2 s Abweichung.
+- Eigener Test in der App (iPhone-Simulator, ohne JIT, Minimalimage, Lauf 51498753131): in den Hintergrund, App beendet, „Fortsetzen“ gedrückt, die alte Ausgabe steht nach 30 s noch da: PASS.
+- Speicherbedarf: Der Zustand liegt in der Datei der UEFI-Variablen und braucht am PC 1,7 GB, im Simulator 2,0 GB.
+- Konsequenz: Die Startansicht zeigt „Fortsetzen“, wenn eine Sitzung gespeichert ist. Im Alltag ersetzt das den langen Start.
 
 ## 24.12.2026 · Tastatur der App
 
@@ -72,7 +82,8 @@ Kleines RELEASE-Image, `guest_test.py --bench`. „fork_50“ sind 50 Programmst
 | GitHub-ARM (2 CPUs), UTMs QEMU mit JIT, DEBUG-Kernel | 65,0 s | 4,0 s | 104 s | nur mit anderen DEBUG-Läufen vergleichbar |
 
 - Stichproben des Programmzählers beim Starten von Programmen: 41 % Benutzercode, der Rest verteilt auf Ausnahmen, Seitentabellen und Zeitabfragen. Ein einzelner Engpass ist nicht zu sehen.
-- Offen: Messung ohne JIT (TCTI) und auf dem iPhone.
+- Ohne JIT (TCTI), Minimalimage im Simulator auf GitHub: Eingabezeile nach 170 bis 220 s, mit JIT auf derselben Art Rechner nach 50 bis 110 s. Die Zeiten sind aus Bildern im Abstand von 10 s abgelesen und schwanken je Lauf.
+- Offen: Messung auf dem iPhone.
 
 ## 24.12.2026 · App im Simulator
 
