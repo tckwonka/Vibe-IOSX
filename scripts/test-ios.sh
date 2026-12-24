@@ -67,13 +67,21 @@ d = sys.argv[1]
 shots = {a["suggestedHumanReadableName"].split("_")[0]: a["exportedFileName"] for t in json.load(open(d + "/manifest.json")) for a in t["attachments"]}
 print(os.path.join(d, max((n, f) for n, f in shots.items() if n.startswith("boot-"))[1]))
 print(os.path.join(d, shots["getippt"]))
+print(os.path.join(d, shots.get("fortgesetzt", "fehlt")))
 PY
-  { read -r BEFORE; read -r AFTER; } < "$OUT/bilder.txt"
+  { read -r BEFORE; read -r AFTER; read -r RESUMED; } < "$OUT/bilder.txt"
   tesseract "$BEFORE" "$OUT/text-vorher" --psm 6 2>/dev/null && tesseract "$AFTER" "$OUT/text-nachher" --psm 6 2>/dev/null || RC=1
   if grep -q "Darwin/arm64" "$OUT/text-vorher.txt" && ! grep -q "uid=" "$OUT/text-vorher.txt" && grep -qE "uid=.?[0O].*wheel" "$OUT/text-nachher.txt"; then
     echo "PASS Bildschirmtastatur: der Gast beantwortet den getippten Befehl id"
   else
     echo "FAIL Bildschirmtastatur: keine Antwort auf id im Bild"; tail -5 "$OUT/text-nachher.txt"; RC=1
+  fi
+  # Nach dem Fortsetzen steht die alte Ausgabe noch da; ein Neustart haette sie geloescht
+  tesseract "$RESUMED" "$OUT/text-fortgesetzt" --psm 6 2>/dev/null
+  if grep -qE "uid=.?[0O].*wheel" "$OUT/text-fortgesetzt.txt" 2>/dev/null; then
+    echo "PASS Fortsetzen: die Ausgabe von vorher steht nach dem Beenden der App noch da"
+  else
+    echo "FAIL Fortsetzen: alte Ausgabe fehlt im Bild"; RC=1
   fi
 fi
 grep -hE "Test Case .*(passed|failed|skipped)|error:" "$OUT"/sim-*.log | sort -u | tail -80

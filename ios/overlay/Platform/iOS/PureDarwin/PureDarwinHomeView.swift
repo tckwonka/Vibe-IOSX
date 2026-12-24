@@ -25,6 +25,11 @@ struct PureDarwinHomeView: View {
         data.virtualMachines.first { $0.pathUrl.lastPathComponent == PureDarwinInstaller.bundleName }
     }
 
+    /// UTM speichert die laufende Sitzung beim Anhalten und beim Wechsel in den Hintergrund
+    private var isSuspended: Bool {
+        guest?.hasSuspendState ?? false
+    }
+
     var body: some View {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "PDOriginal") {
@@ -43,14 +48,14 @@ struct PureDarwinHomeView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("PureDarwin").font(.largeTitle.bold()).accessibilityIdentifier("pd.title")
-                        Text(isInstalled ? "Eingerichtet und startbereit" : "Noch nicht eingerichtet")
+                        Text(!isInstalled ? "Noch nicht eingerichtet" : isSuspended ? "Sitzung ist gespeichert" : "Eingerichtet und startbereit")
                             .foregroundColor(.secondary).accessibilityIdentifier("pd.status")
                     }.padding(.vertical, 6)
                     if let progress = progress {
                         ProgressView(value: progress) { Text("Image wird kopiert und geprüft") }
                         Button("Abbrechen", role: .cancel) { importTask?.cancel() }.accessibilityIdentifier("pd.cancel")
                     } else if isInstalled {
-                        Button { start() } label: { Label("Starten", systemImage: "play.fill").font(.headline) }
+                        Button { start() } label: { Label(isSuspended ? "Fortsetzen" : "Starten", systemImage: "play.fill").font(.headline) }
                             .disabled(guest == nil).accessibilityIdentifier("pd.start")
                     } else {
                         if let source = source {
@@ -175,6 +180,7 @@ struct PureDarwinHomeView: View {
                 return
             }
             try installer.resetSession(profiles: profiles)
+            guest?.registryEntry?.isSuspended = false  // der gespeicherte Zustand gehoerte zur alten Sitzung
             message = "PureDarwin ist zurückgesetzt."
         } catch {
             message = error.localizedDescription

@@ -83,13 +83,27 @@ final class PureDarwinUITests: XCTestCase {
             cap.tap()
         }
         app.keyboards.buttons["Return"].firstMatch.tap()
-        sleep(8)
+        sleep(40)  // ohne JIT dauert schon ein Programmstart mehrere Sekunden
         XCTAssertNotEqual(guestPixels(), before, "Eingabe veraendert das Bild nicht")
         // Ohne Tastatur ist die ganze Konsole zu sehen. Den Text darauf prueft scripts/test-ios.sh,
         // denn ein geaendertes Bild allein koennte auch ein Neustart des Gasts sein.
         keyboard.tap()
         sleep(3)
         snapshot("getippt")
+
+        // In den Hintergrund: die App speichert die Sitzung. Danach beenden und fortsetzen.
+        XCUIDevice.shared.press(.home)
+        sleep(45)
+        app.terminate()
+        launch(reset: false)
+        let resume = element("pd.start")
+        snapshot("gespeichert")
+        XCTAssertEqual(resume.label, "Fortsetzen")
+        XCTAssertEqual(element("pd.status").label, "Sitzung ist gespeichert")
+        resume.tap()
+        sleep(30)
+        snapshot("fortgesetzt")
+        XCTAssertGreaterThan(guestPixels(), 20_000, "Nach dem Fortsetzen fehlt das Bild")
     }
 
     /// Helle Bildpunkte im mittleren Teil des Bildschirms (ohne Werkzeugleiste und Tastatur).

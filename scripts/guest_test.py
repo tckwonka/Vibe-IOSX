@@ -53,7 +53,7 @@ class Guest:
                 "-device", "virtio-net-pci,netdev=n0", "-netdev", "user,id=n0",
                 "-device", "virtio-rng-pci",
                 "-display", "none", "-no-reboot", "-serial", serial, "-qmp", qmp,
-            ]
+            ] + getattr(a, "extra", [])
         else:
             self.cmd = [
                 a.qemu, "-machine", f"virt,gic-version=3,highmem={a.highmem}", "-cpu", a.cpu,
