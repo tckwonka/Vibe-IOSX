@@ -82,7 +82,7 @@ import WebKit
             let time = CACurrentMediaTime() - t
             await wait(3)
             log(String(format: "SEITE %d %@ %@ %.1f s, %@ breit", i + 1, u.host ?? "", done ? "geladen" : "laedt noch nach", time, await text("innerWidth")))
-            await wait(6)
+            await wait(12)
         }
         log("FERTIG")
     }

@@ -44,10 +44,14 @@ screen power on; screen geometry 1920x1080; sleep 4
 selftest monitor; shot monitor external; shot monitor-iphone internal
 [[ "$(stand)" == *Monitor* ]] && echo "PASS Monitor zeigt den Desktop" || { echo "FAIL Monitor: $(stand)"; RC=1; }
 WINDOWS=$(stand | sed 's/.*Fenster \([0-9]*\).*/\1/')
+# Wartet bis zu 30 s, dass die App den gewuenschten Bildschirm und alle Fenster meldet
+warte() { for _ in $(seq 15); do sleep 2; [[ "$(stand)" == *$1*"Fenster $WINDOWS "* ]] && return 0; done; return 1; }
 for i in 1 2 3 4 5; do
-  screen power off; sleep 6; A=$(stand); shot "ab-$i" internal
-  screen power on; screen geometry 1920x1080; sleep 8; B=$(stand); shot "an-$i" external
-  if [[ "$A" == *iPhone*"Fenster $WINDOWS "* && "$B" == *Monitor*"Fenster $WINDOWS "* ]]; then echo "PASS Wechsel $i"; else echo "FAIL Wechsel $i: $A / $B"; RC=1; fi
+  screen power off; warte iPhone; A=$(stand); shot "ab-$i" internal
+  screen power on; screen geometry 1920x1080; T=$SECONDS; warte Monitor; B=$(stand); shot "an-$i" external
+  if [[ "$A" == *iPhone*"Fenster $WINDOWS "* && "$B" == *Monitor*"Fenster $WINDOWS "* ]]; then echo "PASS Wechsel $i nach $((SECONDS - T)) s"
+  elif [[ "$B" == *"Bildschirme 1 "* ]]; then echo "BLOCKED Wechsel $i: Der Simulator meldet der App keinen Monitor"; RC=1 # liegt nicht an der App, ist aber kein Nachweis
+  else echo "FAIL Wechsel $i: $A / $B"; RC=1; fi
 done
 # Was zeigt der Monitor, wenn auf dem iPhone eine andere App vorn ist? Nur festhalten, nicht bewerten
 xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; sleep 5; shot wechsel-monitor external; shot wechsel-iphone internal

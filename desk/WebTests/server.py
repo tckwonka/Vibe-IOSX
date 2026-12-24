@@ -21,5 +21,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
 
+http.server.ThreadingHTTPServer.request_queue_size = 128  # die voreingestellten 5 waren bei parallelen Anfragen knapp
 for port in (8791, 8792):
     threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever, daemon=port != 8792).start()

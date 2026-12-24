@@ -125,7 +125,7 @@ final class BrowserContent: DeskContent {
         for (i, c) in chips.enumerated() {
             c.0.frame = CGRect(x: CGFloat(i) * w, y: 0, width: w - 3, height: 28)
             c.1.frame = CGRect(x: CGFloat(i) * w + w - 25, y: 4, width: 20, height: 20)
-            c.1.isHidden = w < 70
+            c.1.isHidden = w < 70; c.0.trailing = w < 70 ? 0 : 22
         }
         plus.frame = CGRect(x: CGFloat(tabs.count) * w + 2, y: 0, width: 28, height: 28)
     }
@@ -291,6 +291,8 @@ extension BrowserContent: WKNavigationDelegate, WKUIDelegate {
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         if let u = w.url, u.scheme?.hasPrefix("http") == true { Prefs.history = [[u.absoluteString, w.title ?? ""]] + Prefs.history.filter { $0[0] != u.absoluteString } }
         WebHub.shared.surface(w)?.isNativeDocument = lastType[ObjectIdentifier(w)] == "application/pdf"
+        // Seiten mit fester Breite zieht iOS auf Fensterbreite gross. Am PC blieben sie klein und bekaemen den Platz.
+        if w.scrollView.zoomScale > 1.02 { w.evaluateJavaScript("document.querySelectorAll('meta[name=viewport]').forEach((m) => { m.content = 'width=device-width, initial-scale=1'; })") }
     }
     func webView(_ w: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { d.delegate = Downloads.shared }
     func webView(_ w: WKWebView, navigationResponse r: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = Downloads.shared }

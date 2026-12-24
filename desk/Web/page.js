@@ -1,5 +1,7 @@
 // VibeDesk, Apache-2.0. Laeuft in der Welt der Seite: Vollbild fuellt das Fenster auf dem Monitor statt das iPhone.
 (() => {
+  // Safari am Mac hat keinen Touchscreen. Ohne das halten Seiten uns fuer ein iPad und zeigen App-Store-Banner
+  try { Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { configurable: true, get: () => 0 }); } catch (_) {}
   // Ohne diese Angabe rechnet iOS mit 980 Punkten Breite und zieht die Seite auf einem grossen Monitor unnoetig gross
   if (window === top) addEventListener('DOMContentLoaded', () => {
     if (!document.head || document.querySelector('meta[name=viewport]')) return;

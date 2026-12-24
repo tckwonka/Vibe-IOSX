@@ -51,6 +51,7 @@ final class DesktopView: UIView {
         bar.frame = CGRect(x: 0, y: 0, width: bounds.width, height: Self.menuBar)
         clock.frame = CGRect(x: bounds.width - 162, y: 0, width: 150, height: Self.menuBar)
         battery.frame = CGRect(x: bounds.width - 230, y: 0, width: 60, height: Self.menuBar)
+        fitBar()
         let step: CGFloat = 52, w = CGFloat(dockButtons.count) * step + 12
         dock.frame = CGRect(x: ((bounds.width - w) / 2).rounded(), y: bounds.height - Self.dockHeight - 4, width: w, height: Self.dockHeight)
         for (i, d) in dockButtons.enumerated() {
@@ -169,7 +170,13 @@ final class DesktopView: UIView {
 
     // MARK: Leiste und Dock
 
+    /// Auf dem iPhone reicht der Platz oft nicht. Uhr und Akku stehen dort ohnehin ueber dem Desktop.
+    private func fitBar() {
+        let end = (barButtons.last?.frame.maxX ?? 0) + 8
+        clock.isHidden = end > clock.frame.minX + 30; battery.isHidden = end > battery.frame.minX
+    }
     private func rebuildBar() {
+        defer { fitBar() }
         barButtons.forEach { $0.removeFromSuperview() }
         barButtons = []
         var x: CGFloat = 6

@@ -124,3 +124,13 @@ Kleines RELEASE-Image, `guest_test.py --bench`. „fork_50“ sind 50 Programmst
 - Tempo bis zur Antwort der Webseite: Zeiger Median 1,1 ms, 95 % unter 3,8 ms. Taste Median 7,8 ms, 95 % unter 15,4 ms.
 - Konsequenz: Fehler behoben, Nachtest offen. Tests laufen ab jetzt auf einem iPhone 18 Pro.
 - Web-Editoren lokal in WebKit (Playwright 1.63): 45 von 45 Schritten in Quill, CodeMirror, ProseMirror, Lexical und Monaco bestanden. Google Docs und Office sind damit nicht geprüft.
+
+### Zweiter und dritter Simulatorlauf von VibeDesk
+
+- Lauf [51575796291](https://github.com/tckwonka/Vibe-IOSX/actions/runs/51575796291), Commit 0d51be4, iPhone 18 Pro mit iOS 27.2. Kein echtes iPhone.
+- Bedientests am Monitor: 30 von 30. Ohne Monitor: 28 von 30. Beim Ziehen lag das Ziel außerhalb des schmalen Fensters, eine Seite vom Testserver lud zu langsam. Berührung und Bildschirmtastatur: bestanden. iOS 26.5 ohne Monitor: 28 von 31.
+- Start mit angestecktem Monitor: bestanden, seit die Anmeldung erst nach dem Anzeigen der Ansicht läuft.
+- Wechsel: 3 von 5. In den beiden anderen meldete der Simulator der App nur einen Bildschirm. Der Test wartet jetzt bis zu 30 s und trennt diesen Fall als BLOCKED ab.
+- App-Wechsel, an den Bildern: Auf dem iPhone liegen die Einstellungen vorn, der Monitor zeigt weiter den Desktop, vermutlich als stehendes Bild. Auf einem Gerät ungeprüft.
+- Tempo am Monitor: Zeiger Median 1,5 ms, Taste Median 5,0 ms, 95 % unter 7,6 ms.
+- Echte Seiten: YouTube, Office-Startseite, GitHub, OpenStreetMap, Excalidraw und Tagesschau laden in voller Breite. Wikipedia war vergrößert, die Tagesschau zeigte ein App-Store-Banner. Beides ist geändert, Nachtest offen. Google Tabellen und alles hinter einer Anmeldung sind nicht geprüft.

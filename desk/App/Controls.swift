@@ -35,6 +35,8 @@ final class DeskButton: UIView, PointerTarget {
     private var isHovered = false { didSet { refresh() } }
     private var isPressed = false { didSet { refresh() } }
 
+    /// Platz rechts vom Text, etwa fuer ein Schliessen-Kreuz.
+    var trailing: CGFloat = 0 { didSet { if trailing != oldValue { setNeedsLayout() } } }
     var title: String? { didSet { label.text = title; accessibilityLabel = title ?? accessibilityLabel; setNeedsLayout() } }
 
     init(symbol: String? = nil, title: String? = nil, name: String? = nil, size: CGFloat = 13, action: (() -> Void)? = nil) {
@@ -64,7 +66,7 @@ final class DeskButton: UIView, PointerTarget {
     override func layoutSubviews() {
         super.layoutSubviews()
         if label.text?.isEmpty ?? true { image.frame = bounds; label.frame = .zero }
-        else if image.image == nil { label.frame = bounds.insetBy(dx: 4, dy: 0) }
+        else if image.image == nil { label.frame = CGRect(x: 4, y: 0, width: max(0, bounds.width - 8 - trailing), height: bounds.height) }
         else {
             let w = min(label.intrinsicContentSize.width, bounds.width - 30), x = (bounds.width - w - 20) / 2
             image.frame = CGRect(x: x, y: 0, width: 16, height: bounds.height)
