@@ -80,6 +80,8 @@ def handle(g, out, line):
     elif op == "click":
         b = rest or "left"
         button(g, b, True); button(g, b, False)
+    elif op in ("down", "up"):
+        button(g, "left", op == "down")
     elif op == "drag":
         x1, y1, x2, y2 = map(float, rest.split())
         move(g, x1, y1); button(g, "left", True)

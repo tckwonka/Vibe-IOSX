@@ -31,9 +31,9 @@ if [ -n "${QEMU_FROM:-}" ]; then
     rm -rf "$T"; cp -R "$f" "$T"; echo "Engine aus $QEMU_FROM: $(basename "$f")"
   done
   rm -rf "$TMP"
-  # Diese Engine kennt weder split-wx noch usb-redir, also dieselben Schalter wie in UTMs SE-Variante
-  case $QEMU_FROM in *-tci) sed -i '' -e 's/"WITH_JIT=1"/"WITH_QEMU_TCI=1"/' -e '/"WITH_USB=1",/d' \
-    -e '/SWIFT_ACTIVE/{s/WITH_JIT/WITH_QEMU_TCI/;s/WITH_USB //;}' "$WORK/UTM.xcodeproj/project.pbxproj" ;; esac
+  # Diese Engine kennt split-wx nicht, also derselbe Schalter wie in UTMs SE-Variante
+  case $QEMU_FROM in *-tci) sed -i '' -e 's/"WITH_JIT=1"/"WITH_QEMU_TCI=1"/' \
+    -e '/SWIFT_ACTIVE/s/WITH_JIT/WITH_QEMU_TCI/' "$WORK/UTM.xcodeproj/project.pbxproj" ;; esac
 fi
 # UTMs UEFI-Firmware zeigt mit ramfb kein Bild (kein GOP), die aus QEMU 11.2 schon. Siehe RESEARCH.md.
 FW=$(find "$WORK/sysroot-$PLATFORM-arm64" -name "$(val firmware name)" | head -1); [ -n "$FW" ]
