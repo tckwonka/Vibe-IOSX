@@ -190,7 +190,7 @@ import WebKit
         await check("Dateien: auf Ordner ziehen, ZIP packen und entpacken") {
             let doc = FileStore.documents, fm = FileManager.default
             d.open(.files, payload: ["path": "dok:"]); await wait(0.3)
-            func row(_ n: String) throws -> CGPoint { guard let v = find(n, in: d.front) else { throw Miss(s: "Zeile \(n) fehlt") }; return v.convert(CGPoint(x: 20, y: v.bounds.midY), to: d) }
+            @MainActor func row(_ n: String) throws -> CGPoint { guard let v = find(n, in: d.front) else { throw Miss(s: "Zeile \(n) fehlt") }; return v.convert(CGPoint(x: 20, y: v.bounds.midY), to: d) }
             await drag(try row("Test ä 2.txt"), try row("Ordner A")); await wait(0.2)
             let moved = doc.appendingPathComponent("Ordner A/Test ä 2.txt"); try same(fm.fileExists(atPath: moved.path), true, "verschoben")
             let z: URL = try await withCheckedThrowingContinuation { c in Zip.pack([doc.appendingPathComponent("Ordner A")], in: doc) { c.resume(with: $0) } }
