@@ -1,0 +1,13 @@
+diff --git a/nix/pd/packages.nix b/nix/pd/packages.nix
+index 3c7048a7..54bf0470 100644
+--- a/nix/pd/packages.nix
++++ b/nix/pd/packages.nix
+@@ -1636,7 +1636,7 @@ in
+     mkdir -p $out/var/db/timezone $out/usr/share $out/etc
+     cp -r ${pkgs.tzdata}/share/zoneinfo $out/var/db/timezone/zoneinfo
+     ln -s ../../var/db/timezone/zoneinfo $out/usr/share/zoneinfo
+-    ln -s /var/db/timezone/zoneinfo/UTC $out/etc/localtime
++    ln -s /var/db/timezone/zoneinfo/Europe/Berlin $out/etc/localtime
+   '';
+   swiftFrameworks = callPackage ../pkgs/apple/swift-frameworks.nix {
+     overlaySrc = ../../src/Libraries/SwiftOverlays;

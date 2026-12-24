@@ -1,0 +1,43 @@
+diff --git a/src/ThirdParty/neuswc/libswc/seat-darwin.c b/src/ThirdParty/neuswc/libswc/seat-darwin.c
+index 0d3f124a..624cff9d 100644
+--- a/src/ThirdParty/neuswc/libswc/seat-darwin.c
++++ b/src/ThirdParty/neuswc/libswc/seat-darwin.c
+@@ -68,6 +68,8 @@ struct seat {
+ 	int keyboard_fd;
+ 	int mouse_fd;
+ 	uint8_t mouse_buttons;
++	// a tablet and a mouse each report their own buttons
++	uint8_t device_buttons[2];
+ #endif
+ 
+ 	struct wl_listener swc_listener;
+@@ -535,9 +537,13 @@ dispatch_run_loop_body(struct seat *seat)
+ 	       read(seat->mouse_fd, &mouse_event, sizeof(mouse_event)) ==
+ 	           sizeof(mouse_event)) {
+ 		uint32_t time = get_time();
+-		uint8_t changed = mouse_event.buttons ^ seat->mouse_buttons;
++		uint8_t buttons, changed;
+ 		unsigned bit;
+ 
++		seat->device_buttons[(mouse_event.flags & PD_HID_MOUSE_ABSOLUTE) != 0] = mouse_event.buttons;
++		buttons = seat->device_buttons[0] | seat->device_buttons[1];
++		changed = buttons ^ seat->mouse_buttons;
++
+ 		if (mouse_event.flags & PD_HID_MOUSE_ABSOLUTE) {
+ 			pixman_box32_t *box = pixman_region32_extents(&seat->base.pointer->region);
+ 			uint16_t abs_x;
+@@ -555,12 +561,12 @@ dispatch_run_loop_body(struct seat *seat)
+ 			if (changed & (1u << bit)) {
+ 				pointer_handle_button(
+ 				    seat->base.pointer, time, 0x110 + bit,
+-				    mouse_event.buttons & (1u << bit)
++				    buttons & (1u << bit)
+ 				        ? WL_POINTER_BUTTON_STATE_PRESSED
+ 				        : WL_POINTER_BUTTON_STATE_RELEASED);
+ 			}
+ 		}
+-		seat->mouse_buttons = mouse_event.buttons;
++		seat->mouse_buttons = buttons;
+ 		if (mouse_event.wheel) {
+ 			pointer_handle_axis(seat->base.pointer, time,
+ 			                    WL_POINTER_AXIS_VERTICAL_SCROLL,
