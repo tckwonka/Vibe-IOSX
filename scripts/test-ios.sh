@@ -6,11 +6,14 @@ WORK=$1; mkdir -p "$2"; OUT=$(cd "$2" && pwd); GUEST=${3:-}; ROOT=$(cd "$(dirnam
 "$ROOT/scripts/prepare-ios.sh" ios_simulator "$WORK" || exit 1
 cd "$WORK"
 UDID=$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
+import json, re, sys
 d = json.load(sys.stdin)["devices"]
-for r in sorted((r for r in d if ".iOS-" in r), key=lambda r: [int(x) for x in r.rsplit("iOS-", 1)[1].split("-")], reverse=True):
-    p = [x for x in d[r] if x["name"].startswith("iPhone") and "Pro" in x["name"]] or [x for x in d[r] if x["name"].startswith("iPhone")]
-    if p: print(p[0]["udid"]); print(r, p[0]["name"], file=sys.stderr); break')
+runtimes = {r: [int(x) for x in m.group(1).split("-")] for r in d if (m := re.search(r"\.iOS-(\d+(?:-\d+)*)$", r))}
+for r in sorted(runtimes, key=runtimes.get, reverse=True):
+    phones = [x for x in d[r] if x["name"].startswith("iPhone")]
+    phones.sort(key=lambda x: "Pro" not in x["name"])
+    if phones:
+        print(phones[0]["udid"]); print(r, phones[0]["name"], file=sys.stderr); break')
 [ -n "$UDID" ] || { echo "kein iPhone-Simulator"; exit 1; }
 DD="$WORK/dd"
 xc() { xcodebuild "$1" -project UTM.xcodeproj -scheme iOS -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$DD" \
