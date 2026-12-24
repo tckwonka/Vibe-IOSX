@@ -1,0 +1,16 @@
+Vibe-IOSX (PureDarwin auf dem iPhone)
+
+Eigene Dateien: Apache License 2.0, soweit nicht anders angegeben.
+
+Die App ist eine veraenderte Fassung von UTM (https://github.com/utmapp/UTM, Commit in ios/upstream.json),
+Apache License 2.0. Aenderungen stehen in ios/patches und ios/overlay. UTM bringt weitere Teile mit eigenen Lizenzen mit:
+- QEMU: GPL-2.0, Quelle und Pruefsumme in ios/upstream.json
+- Platform/Shared/VMKeyboardMap.m: GPL-3.0-or-later (launcher-mobile, flexVDI)
+- SPICE, GLib, GStreamer und weitere Bibliotheken: siehe Lizenzansicht der App
+Wer eine IPA weitergibt, muss die Quellen dieser Teile mitliefern oder anbieten.
+
+UEFI-Firmware: EDK2 aus QEMU 11.2.0, BSD-2-Clause-Patent, enthaelt OpenSSL (Apache-2.0).
+
+Gast: PureDarwin 2026.12.1 (https://github.com/PureDarwin/PureDarwin), MPL-2.0 oder BSD-2-Clause, darin XNU und weitere
+Apple-Quellen (APSL-2.0) und viele Pakete mit eigenen Lizenzen. Das Image enthaelt die Lizenztexte.
+scripts/guest-patches veraendert neuswc (MIT).

@@ -28,3 +28,55 @@ Jeder Eintrag trennt Upstream-Angabe, eigenen Test und Annahme.
 
 - Geprüft: [Lizenz zu macOS Tahoe 26](https://www.apple.com/legal/sla/docs/macOSTahoe.pdf). Sie untersagt die Nutzung auf Nicht-Apple-Rechnern (Abschnitt J, Other Use Restrictions) sowie Dekompilieren und Reverse Engineering (Abschnitt N), außer soweit geltendes Recht oder Open-Source-Lizenzen es erlauben. Die Lizenz zu macOS 27 wurde nicht geprüft.
 - Konsequenz: Grundlage bleiben Apples offener Quellcode und PureDarwin.
+
+## 24.12.2026 · Sauberes Herunterfahren
+
+- Ursache des FAIL oben: `shutdown` meldet sich ab, bevor der Gast fertig ist; der Test hat zu früh und am falschen Zeichen gemessen. Jetzt zählt: QEMU beendet sich selbst (Exit 0) und der ext4-Superblock ist sauber (state=1, Journal geschlossen).
+- Eigener Test: PASS mit 4 CPUs/2 GB und 2 CPUs/1 GB, beide Starts.
+
+## 24.12.2026 · Anzeige: Firmware und Grafikgerät
+
+- Eigener Test: Die UEFI-Firmware in UTM 5.0.9-2 (aus QEMU 10.0.12-utm) liefert mit `ramfb` keinen Grafikmodus. PureDarwin startet dann ohne Bild. Bestätigt am PC und mit UTMs eigenem QEMU auf einem GitHub-ARM-Runner.
+- Konsequenz: Die App nimmt die EDK2-Firmware aus QEMU 11.2.0, festgelegt mit Prüfsumme in `ios/upstream.json`.
+- Eigener Test: Mit `virtio-gpu-pci` läuft der Desktop mit 1280×800 und Seitenwechsel, zeigt aber keine Bootmeldungen. Mit `ramfb` sind es 800×600 mit Textkonsole.
+- Konsequenz: Desktop-Profil mit `virtio-gpu-pci`, Konsolen-Profil mit `ramfb`.
+
+## 24.12.2026 · Desktop-Image
+
+- Gebaut aus PureDarwin 2026.12.1 (Commit 111aea1a) mit Nix unter WSL2, `scripts/phone-image.nix`: ohne Wine, Compiler und Klangbibliothek, deutsche Sprache und Tastatur, RELEASE-Kernel (Shell nach rund 35 s statt 43,6 s mit DEBUG).
+- Fehlversuch: Ohne LLVM stürzt das Anmeldefenster ab, weil Mesa `libLLVM.dylib` lädt. LLVM bleibt drin.
+- Eigener Patch (`scripts/guest-patches`): Die Programme setzen Tottasten nicht zusammen, die Zeichen ~, ^ und Gravis kamen nicht an. Jetzt gilt die deutsche Mac-Belegung ohne Tottasten.
+- **Abnahme in QEMU auf dem PC: PASS** (`scripts/desktop_test.py --german`, Image `92462f82…1555`): Anmeldebild nach 71 s, Desktop nach Passwortvergabe, Datei in nano mit Umlauten, @, €, Klammern und den übrigen Sonderzeichen byteweise gleich, Ausschalten über das Menü, zweiter Start, Datei ergänzt und nach dem Ausschalten im Dateisystem gefunden. Nach der Anmeldung sind bei 2 GB rund 1,2 GB frei.
+- Das offizielle ARM64-Image für das ThinkPad X13s startet in QEMU nicht (Kernel bleibt sofort stehen) und taugt nicht als Ersatz.
+
+## 24.12.2026 · Tastatur der App
+
+- Upstream: UTMs Bildschirmtastatur kennt nur US und Spanisch. Mit deutschem Gast wären y/z vertauscht und Umlaute verloren.
+- Konsequenz: eigene Tabelle `PDGermanKeys.h`, umschaltbar in der Startansicht. Der Desktop-Test tippt mit genau dieser Tabelle.
+
+## 24.12.2026 · Leistung
+
+Kleines RELEASE-Image, `guest_test.py --bench`. „fork_50“ sind 50 Programmstarts. Der Wert schwankt am selben PC je nach Last zwischen 10,5 und 16 s, Unterschiede darunter zählen nicht.
+
+| Versuch | Shell | 100.000 Schleifen | fork_50 | Konsequenz |
+|---|---|---|---|---|
+| PC, QEMU 11.2, JIT | 26,5 s | 1,8 s | 10,5 bis 15 s | Vergleichswert |
+| dyld shared cache für ARM64 (eigene Anpassung) | 26,3 s | 2,2 s | 14,7 s gegen 15,0 s | kein Gewinn, nicht verwendet |
+| cortex-a76 / neoverse-n2 mit pauth-impdef | 26,7 / 26,3 s | 1,9 / 1,9 s | 15,8 / 16,4 s | kein Gewinn |
+| 1 / 2 / 4 CPUs | 31,1 / 26,7 / 26,7 s | 2,0 / 1,9 / 2,1 s | 13,9 / 12,1 / 13,2 s | 4 bleibt, 2 reicht |
+| vphones optimiertes QEMU gegen QEMU 10.2.1 (WSL, gleichzeitig) | 27,3 / 29,2 s | 1,6 / 2,0 s | 25,1 / 25,3 s | Schleifen 20 % schneller, Programmstarts gleich; nicht übernommen |
+| GitHub-ARM (2 CPUs), UTMs QEMU mit JIT, DEBUG-Kernel | 65,0 s | 4,0 s | 104 s | nur mit anderen DEBUG-Läufen vergleichbar |
+
+- Stichproben des Programmzählers beim Starten von Programmen: 41 % Benutzercode, der Rest verteilt auf Ausnahmen, Seitentabellen und Zeitabfragen. Ein einzelner Engpass ist nicht zu sehen.
+- Offen: Messung ohne JIT (TCTI) und auf dem iPhone.
+
+## 24.12.2026 · App im Simulator
+
+- Das leere Bild beim ersten Oberflächentest kam vom Testablauf: Die Einzeltests starten die App ohne Fenster, iOS merkt sich das. Bei neun direkten Starts erschien die Startansicht immer. Jetzt läuft der Oberflächentest zuerst: PASS (Lauf 51479414567).
+- Der Gasttest dieses Laufs war grün, obwohl das Bild schwarz war. Er prüft jetzt die Bildpunkte und tippt auf der Bildschirmtastatur.
+- PureDarwin zeigt seine Textkonsole in der App (Lauf 51482790760, Bildschirmfotos). Das Tippen ist dort noch nicht bestanden.
+- Der Desktop wurde noch nicht in der App getestet: Es gibt kein offizielles ARM64-Desktop-Image, und eigene VM-Images kommen nicht auf den Runner.
+
+## 24.12.2026 · vphone
+
+- Upstream: vphone nutzt Apples iOS-Firmware in QEMU. Das widerspricht nach Angabe des Projekts Apples iOS-Lizenz. Firmware und Telefonordner bleiben außerhalb des Repositories.
