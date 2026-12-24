@@ -123,7 +123,11 @@ class Run:
             time.sleep(30)
             self.shot(f"gast-{i * 30 + 30:04d}s")
             assert self.foreground(), "App ist nicht mehr im Vordergrund"
-        return "App laeuft mit Gast, Bilder einzeln pruefen"
+        # Ein schwarzes Bild ist kein Ergebnis. Schwarz mit Werkzeugleiste ergibt ein sehr kleines JPEG.
+        sizes = [p.stat().st_size for p in sorted(self.out.glob("gast-*.jpg"))[1:]]
+        if max(sizes) < 1.2 * min(sizes):
+            raise Blocked(f"App laeuft mit Gast, das Bild blieb {self.a.guest_minutes} Minuten schwarz")
+        return "Gast zeigt ein Bild, Inhalt am Foto pruefen"
 
 
 def main():
