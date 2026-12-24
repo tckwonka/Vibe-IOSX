@@ -221,6 +221,18 @@ import WebKit
             try same(browser.title, "Probe"); let n = d.stack.windows.count; d.launch(webApp: [base, "Probe"]); try same(d.stack.windows.count, n, "Fenster")
             d.requestClose(d.stack.front!.id)
         }
+        await check("Browser: Vorschlag aus dem Verlauf") {
+            guard let id = d.stack.windows.last(where: { $0.app == "browser" })?.id else { throw Miss(s: "kein Browser") }
+            d.raise(id); key("t", .command); await wait(0.2); key("l", .command); type("localh"); await wait(0.1)
+            guard let h = find("Vorschläge", in: d.front), h.bounds.height >= 32 else { throw Miss(s: "keine Vorschläge") }
+            key("ArrowDown"); key("Enter"); try await until("lädt", 15) { web.url?.host == "localhost" && !web.isLoading }; key("w", .command)
+        }
+        await check("Zwischenablage: älteren Text einfügen") {
+            UIPasteboard.general.string = "erster"; await wait(0.1); UIPasteboard.general.string = "zweiter"; await wait(0.1)
+            d.open(.editor); key("v", [.command, .shift]); key("ArrowDown"); key("ArrowDown"); key("Enter")
+            guard let t = find("Text", in: d.front) as? UITextView else { throw Miss(s: "Textfeld fehlt") }
+            try same(t.text, "erster"); key("z", .command); d.requestClose(d.stack.front!.id); if d.hasDialog { key("Escape") }
+        }
         await check("Sitzung: sichern und wiederherstellen") {
             let n = d.stack.windows.count, data = d.save(); d.closeAll(); try same(d.stack.windows.count, 0)
             d.restore(data); try same(d.stack.windows.count, n)

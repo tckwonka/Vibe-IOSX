@@ -49,6 +49,7 @@ final class LauncherView: UIView, PointerTarget {
         for (id, title) in d.windowTitles where !q.isEmpty { add(title, "macwindow", "Fenster", bonus: 6) { d.raise(id) } }
         if !q.isEmpty {
             for b in Prefs.bookmarks { add(b[1], "star", "Lesezeichen", bonus: 4) { d.browse(b[0]) } }
+            for b in Prefs.history where !Prefs.bookmarks.contains(where: { $0.first == b[0] }) { add(b[1].isEmpty ? b[0] : b[1], "clock", "Verlauf", bonus: 2) { d.browse(b[0]) } }
             for u in files ?? [] { add(u.lastPathComponent, u.hasDirectoryPath ? "folder" : "doc", "Datei", bonus: 0) { if u.hasDirectoryPath { d.open(.files, payload: ["path": FileStore.store(u)]) } else { FilesContent.open(u, in: d) } } }
         }
         h.sort { $0.score > $1.score }

@@ -75,6 +75,7 @@ final class Desk: NSObject {
             guard let self, let c = self.desktop.contents(BrowserContent.self).first(where: { $0.tabs.contains { $0.surface.webView === w } }) else { return }
             self.desktop.setFullscreen(c.windowID, on)
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(copied), name: UIPasteboard.changedNotification, object: nil)
         mouse.start(); WebHub.shared.updateRules()
         // Musik und Videos aus dem Browser laufen weiter, wenn das iPhone gesperrt oder eine andere App vorn ist
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
@@ -151,6 +152,17 @@ final class Desk: NSObject {
     /// Welche Taste das Zeichen erzeugt hat. Manche Webseiten brauchen das.
     var lastKey: (text: String, code: String) = ("", "")
     func lastCode(for s: String) -> String { lastKey.text == s ? lastKey.code : "" }
+
+    // MARK: Zwischenablage
+
+    /// Zuletzt hier kopierte Texte. Nur im Arbeitsspeicher, denn darunter kann ein Passwort sein.
+    private(set) var clips: [String] = []
+    /// iOS meldet das nur, wenn unsere App selbst kopiert hat. Lesen loest dann keine Rueckfrage aus.
+    @objc private func copied() {
+        guard UIPasteboard.general.hasStrings, let s = UIPasteboard.general.string, !s.isEmpty, s.utf16.count < 200_000 else { return }
+        clips.removeAll { $0 == s }; clips.insert(s, at: 0); if clips.count > 15 { clips.removeLast() }
+    }
+    func clearClips() { clips = [] }
 
     // MARK: Austausch mit dem iPhone
 

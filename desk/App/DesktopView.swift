@@ -189,6 +189,7 @@ final class DesktopView: UIView {
     private func systemMenu() -> [MenuItem] {
         [MenuItem(title: "Suchen …", shortcut: "⌃Leertaste") { [weak self] in self?.toggleLauncher() },
          MenuItem(title: "Alle Fenster zeigen", shortcut: "⌃↑") { [weak self] in self?.toggleOverview() },
+         MenuItem(title: "Zuletzt Kopiertes", shortcut: "⇧⌘V") { [weak self] in DispatchQueue.main.async { self?.showClips() } },
          MenuItem(title: "Bildschirmfoto") { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self?.screenshot() } }, .separator,
          MenuItem(title: "Einstellungen …") { [weak self] in self?.launchSingle(.settings) },
          MenuItem(title: "Alle Fenster ablegen") { [weak self] in guard let self else { return }; for w in self.stack.windows { self.minimize(w.id) } }]
@@ -445,6 +446,7 @@ final class DesktopView: UIView {
         }
         if k.key == "Tab", m.contains(.option) { if let back = stack.windows.first { raise(back.id) }; return }
         guard let f = front else { return }
+        if k.isShortcut("v", shift: true) { showClips(); return }
         if k.isShortcut("c") { f.copy(cut: false) }
         else if k.isShortcut("x") { f.copy(cut: true) }
         else if k.isShortcut("v") { f.paste() }
@@ -452,6 +454,17 @@ final class DesktopView: UIView {
     }
     func text(_ s: String) {
         if let menu { menu.text(s) } else if let dialog { dialog.text(s) } else if let launcher { launcher.text(s) } else if overview == nil { front?.text(s) }
+    }
+    /// Zuletzt Kopiertes zum Auswaehlen.
+    private func showClips() {
+        let clips = Desk.shared.clips
+        guard !clips.isEmpty else { say("Noch nichts kopiert."); return }
+        var m = clips.map { s in
+            let line = s.split(whereSeparator: \.isNewline).first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? "Leerzeilen"
+            return MenuItem(title: line.count > 50 ? line.prefix(50) + " …" : line) { [weak self] in UIPasteboard.general.string = s; self?.paste() }
+        }
+        m += [.separator, MenuItem(title: "Liste leeren") { Desk.shared.clearClips() }]
+        showMenu(m, at: pointer)
     }
     func paste() { if dialog != nil || launcher != nil { if let s = UIPasteboard.general.string { text(s) } } else if overview == nil { front?.paste() } }
 

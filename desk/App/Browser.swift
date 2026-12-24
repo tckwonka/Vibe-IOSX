@@ -9,7 +9,8 @@ final class BrowserContent: DeskContent {
     }
     private(set) var tabs: [Tab] = []
     private var current = 0
-    private let tabBar = UIView(), tools = UIView(), address = DeskText(singleLine: true, font: Theme.font(13), hint: "Suchen oder Adresse eingeben"), progress = UIView(), start = StartPage()
+    private let tabBar = UIView(), tools = UIView(), address = DeskText(singleLine: true, font: Theme.font(13), hint: "Suchen oder Adresse eingeben"), progress = UIView(), start = StartPage(), hints = DeskList(rowHeight: 32)
+    private var hintURLs: [URL] = []
     private var back: DeskButton!, forward: DeskButton!, reload: DeskButton!, star: DeskButton!, more: DeskButton!, plus: DeskButton!
     private var chips: [(DeskButton, DeskButton)] = []
     private var isAddressFocused = false, isEditing = false
@@ -32,7 +33,11 @@ final class BrowserContent: DeskContent {
         address.view.accessibilityIdentifier = "Adresse"
         for v in [back!, forward!, reload!, address, star!, more!, progress] { tools.addSubview(v) }
         tabBar.addSubview(plus)
-        addSubview(tools); addSubview(start)
+        addSubview(tools); addSubview(start); addSubview(hints)
+        hints.backgroundColor = Theme.window; hints.layer.cornerRadius = 8; hints.layer.borderWidth = 1; hints.layer.borderColor = UIColor(white: 0.5, alpha: 0.35).cgColor
+        hints.isHidden = true; hints.opensOnClick = true; hints.accessibilityIdentifier = "Vorschläge"
+        hints.onOpen = { [weak self] i in if let u = self?.hintURLs[safe: i] { self?.load(u) } }
+        address.onChange = { [weak self] in self?.updateHints() }
         address.onFocusRequest = { [weak self] in self?.focusAddress(true, select: false) }
         address.onSubmit = { [weak self] in self?.submit() }
         start.onOpen = { [weak self] in self?.load($0) }
@@ -141,12 +146,34 @@ final class BrowserContent: DeskContent {
         let page = CGRect(x: 0, y: h, width: bounds.width, height: bounds.height - h)
         for t in tabs { t.surface.frame = page }
         start.frame = page
+        hints.frame = CGRect(x: address.frame.minX, y: h, width: address.bounds.width, height: CGFloat(hintURLs.count) * 32)
         layoutTabs(); layoutProgress()
     }
 
     // MARK: Adresse
 
+    /// Lesezeichen und besuchte Seiten, die zum Getippten passen.
+    private func updateHints() {
+        let q = address.text.trimmingCharacters(in: .whitespaces)
+        var seen = Set<String>(), found: [(score: Int, page: [String])] = []
+        if isAddressFocused, !q.isEmpty, q != web?.url?.absoluteString {
+            for (bonus, pages) in [(5, Prefs.bookmarks), (0, Prefs.history)] {
+                for p in pages where p.count == 2 && seen.insert(p[0]).inserted {
+                    let shown = Address.display(URL(string: p[0]))
+                    if let s = [Match.score(q, p[1]), Match.score(q, shown)].compactMap({ $0 }).max() { found.append((s + bonus, p)) }
+                }
+            }
+        }
+        // Bei gleicher Wertung bleibt die Reihenfolge, also das zuletzt Besuchte vorn
+        let top = found.enumerated().sorted { ($1.element.score, $0.offset) < ($0.element.score, $1.offset) }.prefix(6).map(\.element.page)
+        hintURLs = top.compactMap { URL(string: $0[0]) }
+        hints.rows = top.map { DeskList.Row(symbol: "clock", title: $0[1].isEmpty ? $0[0] : $0[1], trailing: Address.display(URL(string: $0[0]))) }
+        hints.pick([], notify: false); hints.isHidden = hintURLs.isEmpty
+        setNeedsLayout()
+    }
+    private func hideHints() { hintURLs = []; hints.isHidden = true }
     private func focusAddress(_ on: Bool, select: Bool = true) {
+        if !on { hideHints() }
         let was = isAddressFocused
         isAddressFocused = on
         let front = desktop?.front === self || desktop == nil
@@ -164,15 +191,18 @@ final class BrowserContent: DeskContent {
         if let i = Prefs.bookmarks.firstIndex(where: { $0.first == u.absoluteString }) { Prefs.bookmarks.remove(at: i) } else { Prefs.bookmarks.append([u.absoluteString, web?.title ?? Address.display(u)]) }
         start.reload(); refresh()
     }
-    static func clearData(_ done: @escaping () -> Void) { WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast, completionHandler: done) }
+    static func clearData(_ done: @escaping () -> Void) { Prefs.history = []; WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast, completionHandler: done) }
 
     override var menus: [(title: String, items: [MenuItem])] {
         let marks = Prefs.bookmarks.prefix(30).map { b in MenuItem(title: String((b.last ?? "").prefix(60))) { [weak self] in b.first.flatMap(URL.init(string:)).map { self?.load($0) } } }
+        var past = Prefs.history.prefix(15).map { h in MenuItem(title: String((h[1].isEmpty ? h[0] : h[1]).prefix(60))) { [weak self] in URL(string: h[0]).map { self?.load($0) } } }
+        past += [.separator, MenuItem(title: "Verlauf löschen", isEnabled: !past.isEmpty) { Prefs.history = [] }]
         return [("Tab", [MenuItem(title: "Neuer Tab", shortcut: "⌘T") { [weak self] in self?.newTab(nil) }, MenuItem(title: "Tab schließen", shortcut: "⌘W") { [weak self] in if let self { self.closeTab(self.current) } },
                          MenuItem(title: "Geschlossenen Tab öffnen", shortcut: "⇧⌘T", isEnabled: !Self.recentlyClosed.isEmpty) { [weak self] in self?.reopen() }, .separator,
                          MenuItem(title: "Als App ins Dock", isEnabled: !isApp && web?.url != nil) { [weak self] in self?.addToDock() },
                          MenuItem(title: "Auf dem iPhone bedienen") { [weak self] in if let s = self?.surface { Desk.shared.lendToPhone(s) } }, MenuItem(title: "An iPhone-App senden …", isEnabled: web?.url != nil) { [weak self] in if let u = self?.web?.url { Desk.shared.share([u]) } }]),
                 ("Ansicht", [MenuItem(title: "Größer", shortcut: "⌘+") { [weak self] in self?.zoom(1.1) }, MenuItem(title: "Kleiner", shortcut: "⌘-") { [weak self] in self?.zoom(1 / 1.1) }, MenuItem(title: "Originalgröße", shortcut: "⌘0") { [weak self] in self?.zoom(nil) }]),
+                ("Verlauf", past),
                 ("Lesezeichen", marks.isEmpty ? [MenuItem(title: "Noch keine. Der Stern legt eins an.", isEnabled: false)] : Array(marks))]
     }
     private func addToDock() {
@@ -205,6 +235,11 @@ final class BrowserContent: DeskContent {
         if k.isCommand, let n = Int(k.key), n > 0 { select(n == 9 ? tabs.count - 1 : n - 1); return true }
         if k.key == "Tab", k.modifiers.contains(.control) { select((current + (k.modifiers.contains(.shift) ? tabs.count - 1 : 1)) % tabs.count); return true }
         if isAddressFocused {
+            if !hints.isHidden {
+                if k.key == "Escape" { hideHints(); return true }
+                if k.key == "ArrowDown" || k.key == "ArrowUp" { return hints.key(k) }
+                if k.key == "Enter", let i = hints.picked.first, let u = hintURLs[safe: i] { load(u); return true }
+            }
             if k.key == "Escape" { focusAddress(false); return true }
             return address.key(k)
         }
@@ -253,7 +288,10 @@ extension BrowserContent: WKNavigationDelegate, WKUIDelegate {
         if r.isForMainFrame { lastType[ObjectIdentifier(w)] = r.response.mimeType }
         decisionHandler(.allow)
     }
-    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { WebHub.shared.surface(w)?.isNativeDocument = lastType[ObjectIdentifier(w)] == "application/pdf" }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        if let u = w.url, u.scheme?.hasPrefix("http") == true { Prefs.history = [[u.absoluteString, w.title ?? ""]] + Prefs.history.filter { $0[0] != u.absoluteString } }
+        WebHub.shared.surface(w)?.isNativeDocument = lastType[ObjectIdentifier(w)] == "application/pdf"
+    }
     func webView(_ w: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { d.delegate = Downloads.shared }
     func webView(_ w: WKWebView, navigationResponse r: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = Downloads.shared }
 

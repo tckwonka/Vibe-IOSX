@@ -297,7 +297,7 @@ final class SettingsContent: DeskContent {
         row("Werbung und Tracker", choice(["Blockieren", "Zulassen"], Prefs.blocksAds ? 0 : 1) { Prefs.blocksAds = $0 == 0; WebHub.shared.updateRules() })
         note("Kleine eingebaute Liste. Zeigt eine Seite deshalb etwas nicht, schalte sie hier ab und lade neu.")
         row("Cookies, Anmeldungen und Zwischenspeicher", [DeskButton(title: "Löschen …") { [weak self] in
-            self?.desktop?.ask("Browserdaten löschen?", "Du wirst überall abgemeldet. Dateien und Lesezeichen bleiben.", buttons: ["Abbrechen", "Löschen"]) { i, _ in if i == 1 { BrowserContent.clearData { [weak self] in self?.desktop?.say("Browserdaten gelöscht.") } } }
+            self?.desktop?.ask("Browserdaten löschen?", "Du wirst überall abgemeldet. Der Verlauf wird geleert. Dateien und Lesezeichen bleiben.", buttons: ["Abbrechen", "Löschen"]) { i, _ in if i == 1 { BrowserContent.clearData { [weak self] in self?.desktop?.say("Browserdaten gelöscht.") } } }
         }])
         head("Gut zu wissen")
         note("Andere iPhone-Apps kann iOS hier nicht anzeigen. Wechselst du auf dem iPhone die App, zeigt der Monitor so lange das iPhone. Fenster und Texte sind danach wieder da.")
