@@ -1,0 +1,29 @@
+name: IPA bauen
+run-name: "IPA ${{ inputs.variant }} ${{ inputs.request_id }}"
+# workflow_dispatch funktioniert nur, wenn diese Datei auf dem Standardbranch liegt.
+on:
+  workflow_dispatch:
+    inputs:
+      variant: {description: "se = ohne JIT, jit = mit StikDebug", type: choice, options: [se, jit], default: se}
+      request_id: {description: "Kennung des Auftrags", type: string, default: manuell}
+permissions: {contents: read}
+concurrency: {group: "ipa-${{ github.ref }}-${{ inputs.variant }}", cancel-in-progress: true}
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: uname -m; xcodebuild -version; xcrun --sdk iphoneos --show-sdk-version
+      - name: Bauen und pruefen
+        env: {GH_TOKEN: "${{ github.token }}", VARIANT: "${{ inputs.variant }}"}
+        run: ./scripts/build-ios.sh "$VARIANT" "$RUNNER_TEMP/utm" "$RUNNER_TEMP/out"
+      - name: Pruefsumme
+        run: cd "$RUNNER_TEMP/out" && shasum -a 256 PureDarwinPhone.ipa > PureDarwinPhone.ipa.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: "PureDarwinPhone-${{ inputs.variant }}-${{ github.sha }}-${{ github.run_id }}"
+          path: "${{ runner.temp }}/out/"
+          retention-days: 7

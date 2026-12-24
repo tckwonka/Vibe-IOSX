@@ -1,0 +1,12 @@
+{
+  "engine": "UTM",
+  "repository": "https://github.com/utmapp/UTM.git",
+  "commit": "3d4b8d8cb1ce93a8b1a9610695c12487685f0c15",
+  "tag": "v5.0.9-2",
+  "bundle_prefix": "de.vibeiosx.puredarwin",
+  "sysroots": {
+    "ios-tci": {"artifact": 14413078719, "sha256": "6becfd32c8512ac6cb40586296d0f7ee8b7f704a4517a2ee4c045525a17788ca"},
+    "ios": {"artifact": 14412813611, "sha256": "7793bd74af863b48226b63bca88a94c520dd3c8ee905836a515333f1923be4b3"},
+    "ios_simulator": {"artifact": 14414528438, "sha256": "7fb4a404432c18ae11171b49e7d7fabe342b869b8a17cc87e711cbb3a1a87dbe"}
+  }
+}
