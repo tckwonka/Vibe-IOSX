@@ -14,7 +14,7 @@ Eine iPhone-App, die PureDarwin (ARM64) lokal in einer virtuellen Maschine start
 
 1. [iloader](https://github.com/nab138/iloader) auf dem PC öffnen, iPhone anschließen, SideStore installieren. Mit der Apple-ID meldest du dich dort selbst an.
 2. Auf dem iPhone unter „VPN und Geräteverwaltung“ dem Profil vertrauen und unter „Datenschutz und Sicherheit“ den Entwicklermodus einschalten.
-3. LocalDevVPN einschalten, in SideStore die IPA öffnen und installieren.
+3. LocalDevVPN einschalten, in SideStore die IPA öffnen und installieren. Auf dem Home-Bildschirm heißt sie „UTM SE“ (ohne JIT) oder „UTM“ (mit JIT), die Startansicht darin zeigt „PureDarwin“.
 
 Mit kostenloser Apple-ID muss die App alle 7 Tage in SideStore erneuert werden, mit bezahltem Entwicklerkonto alle 365 Tage. Nur zum Erneuern braucht es Netz und LocalDevVPN.
 

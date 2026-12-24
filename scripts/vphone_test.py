@@ -53,7 +53,7 @@ class Run:
         return self.a.bundle_id in json.dumps(self.v.rpc("apps.foreground"))
 
     def start_view(self):
-        return self.foreground() and "pd.title" in self.ids()
+        return self.foreground() and self.a.start_id in self.ids()
 
     def wait(self, what, fn, seconds):
         end = time.time() + seconds
@@ -142,6 +142,7 @@ def main():
     p.add_argument("--ipa", required=True); p.add_argument("--sha256", required=True)
     p.add_argument("--bundle-id", required=True); p.add_argument("--app-dir", required=True)
     p.add_argument("--port", type=int, default=4456); p.add_argument("--out", required=True)
+    p.add_argument("--start-id", default="pd.title", help="accessibilityIdentifier der Startansicht")
     p.add_argument("--guest"); p.add_argument("--guest-minutes", type=int, default=30)
     r = Run(a := p.parse_args())
     r.step("Pruefsumme der IPA", r.checksum)

@@ -105,6 +105,8 @@ Kleines RELEASE-Image, `guest_test.py --bench`. „fork_50“ sind 50 Programmst
 - Ursache des Einfügens, am PC nachgestellt: QEMU hebt nur 16 USB-Tastenereignisse auf und verwirft weitere, wenn der Gast langsam ist. UTM tippt alle 51 ms ein Zeichen. Mit einem auf einen Prozessorkern gebremsten Gast ging der alte Befehl verloren, ungebremst nicht. Dabei kann auch die Umschalttaste hängen bleiben.
 - Korrektur: Texte über vier Zeichen mit 100 ms Pause je Ereignis, alles über eine Warteschlange, und ein kurzer Kopplungsbefehl mit sechsstelligem Code (eine Stunde, höchstens fünf Fehlversuche) statt des langen Geheimnisses. **Gebremster Gast am PC: dreimal PASS** (kurz 12 s, lang 24 s). Noch stärker gebremst stürzte der Gast selbst ab, darüber gibt es keine Aussage.
 - Folge: Längere Texte dauern beim Einfügen rund eine Drittelsekunde je Zeichen. Dafür ist die Dateiübertragung der bessere Weg.
+- Kurzer Kopplungsbefehl im Desktop-Image am PC: PASS (Koppeln, Holen, Senden, Text, falsches Geheimnis).
+- Korrigierte IPAs vom Commit ee983c8 (ohne JIT Lauf 51593909400, mit JIT Lauf 51593913675), Prüfsummen geprüft. **vphone, ohne JIT: PASS** für Installieren, Startansicht (17 s), nach 30 s vorn und Gegenprobe Home-Bildschirm. Ohne Gaststart. Der Simulator-Lauf zu diesem Commit steht noch aus.
 - Zwei Anläufe davor endeten nach 15 Minuten ohne Rechner („job was not acquired by Runner“). Linux-Rechner starteten sofort.
 - Der Desktop wurde noch nicht in der App getestet: Es gibt kein offizielles ARM64-Desktop-Image, und eigene VM-Images kommen nicht auf den Runner.
 
