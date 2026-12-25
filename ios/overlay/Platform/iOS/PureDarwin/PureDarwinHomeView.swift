@@ -70,7 +70,7 @@ struct PureDarwinHomeView: View {
                     }
                 } footer: {
                     if isInstalled {
-                        Text(isReadyStateFresh ? "PureDarwin ist schon hochgefahren, gleich kommt das Anmeldebild." : isSuspended ? "Alles ist noch so, wie du es verlassen hast."
+                        Text(isReadyStateFresh ? "PureDarwin ist schon hochgefahren, gleich kommt der Schreibtisch." : isSuspended ? "Alles ist noch so, wie du es verlassen hast."
                                          : "Der Start dauert mehrere Minuten. Bis der Desktop erscheint, bleibt der Bildschirm schwarz.")
                     }
                 }

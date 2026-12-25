@@ -90,6 +90,11 @@ class Run:
             raise Blocked(f"Telefon auf Port {self.a.port} nicht erreichbar: {e}")
 
     def install(self):
+        try:
+            self.v.rpc("apps.terminate", {"bundle_id": self.a.bundle_id})
+            time.sleep(3)
+        except RuntimeError:
+            pass  # App ist noch nicht installiert oder laeuft nicht
         guest = "/var/root/Library/Caches/" + Path(self.a.ipa).name
         self.v.put(self.a.ipa, guest)
         self.v.rpc("apps.install", {"path": guest}, timeout=600)
@@ -117,6 +122,11 @@ class Run:
         data = self.v.rpc("apps.data_dir", {"bundle_id": self.a.bundle_id})
         path = data if isinstance(data, str) else next(x for x in data.values() if isinstance(x, str) and x.startswith("/"))
         self.v.rpc("apps.terminate", {"bundle_id": self.a.bundle_id})
+        # Eine fruehere Testsitzung wird zur Seite gelegt, sonst startet sie statt des uebergebenen Images. Geloescht wird nichts.
+        have = {e["name"] for e in self.v.rpc("files.list", {"path": f"{path}/Documents"})["entries"]}
+        if "PureDarwin.utm" in have:
+            self.v.rpc("files.rename", {"from": f"{path}/Documents/PureDarwin.utm", "to": f"{path}/Library/PureDarwin-{int(time.time())}.utm"})
+            print("Fruehere Testsitzung nach Library verschoben")
         self.v.put(self.a.guest, f"{path}/Documents/{Path(self.a.guest).name}")
         self.v.rpc("apps.launch", {"bundle_id": self.a.bundle_id})
         self.wait("gefundenes Image", lambda: self.ids() & {"pd.setup", "pd.start"}, 90)
@@ -124,6 +134,9 @@ class Run:
             self.tap("pd.setup")
         self.wait("Startknopf", lambda: "pd.start" in self.ids(), 900)
         self.shot("eingerichtet")
+        size = {e["name"]: e["size"] for e in self.v.rpc("files.list", {"path": f"{path}/Documents/PureDarwin.utm/Data"})["entries"]}
+        assert size["puredarwin-base.qcow2"] > 0.8 * Path(self.a.guest).stat().st_size, "Eingerichtet ist ein anderes Image"
+        print(f"Schnellstart: UEFI-Variablen mit Zustand {size['efi_vars.fd'] / 1e6:.0f} MB")
         self.tap("pd.start")
         # Der Verlauf wird als Bilder abgelegt. Ob der Desktop bedienbar ist, entscheidet dieser Schritt nicht.
         for i in range(self.a.guest_minutes * 2):

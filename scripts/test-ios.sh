@@ -73,12 +73,21 @@ if [ -n "$GUEST" ]; then
     [ -f $SYNC/bereit ] || exit
     screen() { xcrun simctl io "$UDID" screenConfig --display=external "$@"; }
     for i in 1 2 3 4 5; do
-      screen power on; screen geometry 1920x1080; T0=$(date +%s)
-      # Wartet hoechstens 45 s auf ein Bild und haelt fest, wie lange es gedauert hat. Schwarz sind keine 40 KB, der Gast ueber 100 KB.
-      while :; do
-        sleep 3; xcrun simctl io "$UDID" screenshot --display=external "$OUT/monitor/extern-$i.png"; T=$(($(date +%s) - T0))
-        [ $(wc -c < "$OUT/monitor/extern-$i.png") -gt 100000 ] && { echo "$i $T" >> "$OUT/monitor/zeiten.txt"; break; }
-        [ $T -ge 45 ] && { echo "$i nie" >> "$OUT/monitor/zeiten.txt"; break; }
+      # Bleibt der Monitor ganz schwarz, hat ihn vermutlich der Simulator nicht angeschlossen: neu anstecken, hoechstens zweimal je Wechsel.
+      # Jede Wiederholung steht mit Systemprotokoll im Ergebnis. Ein Bild ohne Gast wird nicht wiederholt.
+      for n in 1 2 3; do
+        screen power on; screen geometry 1920x1080; T0=$(date +%s); R=
+        # Wartet hoechstens 45 s auf ein Bild und haelt fest, wie lange es gedauert hat. Schwarz sind keine 40 KB, der Gast ueber 100 KB.
+        while :; do
+          sleep 3; xcrun simctl io "$UDID" screenshot --display=external "$OUT/monitor/extern-$i.png"; T=$(($(date +%s) - T0))
+          [ $(wc -c < "$OUT/monitor/extern-$i.png") -gt 100000 ] && { R=$T; break; }
+          [ $T -ge 45 ] && { R=nie; break; }
+        done
+        echo "$i $R" >> "$OUT/monitor/zeiten.txt"
+        [ $R = nie ] && [ $n -lt 3 ] && [ $(wc -c < "$OUT/monitor/extern-$i.png") -lt 40000 ] || break
+        echo "$i schwarz, neu angesteckt" >> "$OUT/monitor/zeiten.txt"
+        xcrun simctl spawn "$UDID" log show --style compact --last 1m --predicate 'eventMessage CONTAINS[c] "external" OR eventMessage CONTAINS[c] "FBSDisplay"' 2>/dev/null | tail -300 > "$OUT/monitor/system-$i-$n.log"
+        screen power off; sleep 6
       done
       xcrun simctl io "$UDID" screenshot --display=internal "$OUT/monitor/iphone-$i.png"
       screen power off; sleep 6

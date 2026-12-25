@@ -63,6 +63,16 @@ def wait_picture(g, out, name, timeout, least=150):
     raise TimeoutError(f"kein fertiges Bild nach {timeout} s")
 
 
+def wait_desktop(g, out, name, timeout):
+    """Wartet, bis das Terminalfenster offen ist und das Bild steht. Das Anmeldebild hat keine so grosse dunkle Flaeche."""
+    end = time.time() + timeout
+    while time.time() < end:
+        t, d = wait_picture(g, out, name, max(1, end - time.time()))
+        try: dark_box(out / f"{name}.png"); return t, d
+        except RuntimeError: time.sleep(1)
+    raise TimeoutError(f"kein Terminalfenster nach {timeout} s")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--image", required=True); p.add_argument("--out", required=True)
@@ -75,6 +85,7 @@ def main():
     p.add_argument("--firmware", default=str(root / "work/utm-fw/edk2-new.fd"))
     p.add_argument("--vars", default=str(root / "work/utm-fw/edk2-arm-vars.fd"))
     p.add_argument("--pause", type=float, default=1, help="Faktor fuer die Wartezeiten zwischen Eingaben, fuer langsamere QEMU-Bauten")
+    p.add_argument("--auto", action="store_true", help="Gast meldet sich selbst an (Zustand aus make_state.py)")
     p.add_argument("--state", help="Ordner aus make_state.py: der erste Start setzt diesen Zustand fort")
     a = p.parse_args()
     a.devices, a.cpu, a.highmem, a.accel, a.boot_timeout = "utm", "neoverse-n2", "on", "tcg,thread=multi", a.timeout
@@ -98,6 +109,9 @@ def main():
         while time.time() < end: g.pump()
 
     def login(first):
+        if a.auto:
+            t, d = wait_desktop(g, out, f"{2 - first}-desktop", a.timeout); report(f"boot{2 - first}_desktop", True, f"{t} s, {d}")
+            return pause(6)
         report(f"boot{2 - first}_anmeldebild", *(lambda r: (True, f"{r[0]} s, {r[1]}"))(wait_picture(g, out, f"{2 - first}-login", a.timeout)))
         if first:
             for _ in range(2): text(g, PASSWORD, a.german); key(g, "ret"); pause(3)

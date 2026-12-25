@@ -133,7 +133,7 @@ final class PureDarwinUITests: XCTestCase {
         let sync = URL(fileURLWithPath: "/tmp/pd-monitor")
         guard FileManager.default.fileExists(atPath: sync.path) else { return }
         try Data().write(to: sync.appendingPathComponent("bereit"))
-        for _ in 1...100 where !FileManager.default.fileExists(atPath: sync.appendingPathComponent("fertig").path) {
+        for _ in 1...200 where !FileManager.default.fileExists(atPath: sync.appendingPathComponent("fertig").path) {
             sleep(5)
             XCTAssertEqual(app.state, .runningForeground)
         }

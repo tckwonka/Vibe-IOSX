@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Faehrt den Gast einmal bis zum Anmeldebild hoch und sichert ihn so, wie UTM es beim Anhalten tut.
+"""Faehrt den Gast bis zum fertigen Schreibtisch hoch und sichert ihn so, wie UTM es beim Anhalten tut.
 
 make_state.py <image.qcow2> <ausgabeordner> --qemu <ordner mit qemu-system-aarch64 und qemu-img> --firmware F --vars V
 Der Zustand passt nur zur gleichen QEMU-Version und zu denselben Geraeten wie in der App. Ergebnis: session.qcow2 und vars.fd
@@ -8,7 +8,7 @@ mit dem Schnappschuss "suspend". Danach wird er zur Probe zweimal geladen.
 import argparse, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 import guest_test as gt
-from desktop_test import wait_picture
+from desktop_test import wait_desktop, wait_picture
 
 
 def main():
@@ -28,6 +28,14 @@ def main():
     g = gt.Guest(a, disk, vfd, out, "kalt")
     try:
         print("Anmeldebild nach", *wait_picture(g, out, "kalt", 300), flush=True)
+        # Ohne diese Marke verlangt PureDarwin beim ersten Start ein neues Passwort. Mit ihr meldet es das Konto "user" von selbst an.
+        # Das Konto hat kein Passwort und darf ohnehin alles per sudo; den Zugang schuetzt die Sperre des iPhones.
+        g.wait_shell(120); g.run("sudo touch /var/db/.AppleSetupDone; sync", 60)
+        g.send("sudo shutdown -h"); end = time.time() + 120
+        while g.proc.poll() is None and time.time() < end: g.pump()
+        if g.proc.poll() != 0: raise SystemExit("FAIL Gast faehrt nicht herunter")
+        g = gt.Guest(a, disk, vfd, out, "schreibtisch")
+        print("Schreibtisch nach", *wait_desktop(g, out, "schreibtisch", 500), flush=True)
         end = time.time() + 30  # der Gast raeumt nach dem Start noch auf
         while time.time() < end: g.pump()
         # Beim ersten Start erzeugt der Gast SSH-Schluessel. Die duerfen nicht bei allen gleich sein: Dienst beenden, Schluessel
@@ -56,7 +64,7 @@ def main():
             copies = [out / f"probe{i}-{f.name}" for f in (disk, vfd)]
             for f, c in zip((disk, vfd), copies): shutil.copyfile(f, c)
             g = gt.Guest(a, *copies, out, f"probe{i}")
-            print(f"PASS Laden {i}: Bild nach", *wait_picture(g, out, f"probe{i}", 60), flush=True)
+            print(f"PASS Laden {i}: Bild nach", *wait_desktop(g, out, f"probe{i}", 60), flush=True)
             g.wait_shell(120); seen, _ = g.run("(unsetopt multibyte; s=$(head -c 32 /dev/urandom); for ((i=1;i<=$#s;i++)) printf %02x \"'$s[i]\"; echo)", 60)
             rand.append(re.findall(r"(?m)^\s*([0-9a-f]{40,})\s*$", seen)[-1])
             g.proc.kill(); g.proc.wait()

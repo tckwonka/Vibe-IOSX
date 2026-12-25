@@ -3,5 +3,5 @@
   "gh": ".tools/gh/bin/gh.exe",
   "vphoneApp": "D:/OSXIOS-build/vphone-app",
   "phone": "D:/OSXIOS-build/phones/ios27",
-  "guest": "work/guest/puredarwin-desktop-2026.12.1-2.qcow2"
+  "guest": "work/guest/puredarwin-desktop-2026.12.1-4.qcow2"
 }

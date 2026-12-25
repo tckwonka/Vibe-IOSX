@@ -8,7 +8,7 @@ Eine iPhone-App, die PureDarwin (ARM64) lokal in einer virtuellen Maschine start
 
 - iPhone mit iOS 15 oder neuer laut Paket (Ziel ist das iPhone 18 Pro), rund 5 GB frei (Image, Sitzung und bis zu 2 GB für den gespeicherten Zustand)
 - Windows-PC mit iTunes, USB-Kabel, Apple-ID
-- `PureDarwinPhone.ipa` und `puredarwin-desktop-2026.12.1-3.qcow2` (592 MB, enthält PureDarwin schon hochgefahren)
+- `PureDarwinPhone.ipa` und `puredarwin-desktop-2026.12.1-4.qcow2` (612 MB, enthält PureDarwin schon hochgefahren)
 
 ## App installieren
 
@@ -24,8 +24,8 @@ SideStore könnte das Erneuern ohne PC übernehmen, braucht dafür aber eine VPN
 ## Erste Sitzung
 
 1. Die `.qcow2`-Datei in „Dateien“ in den Ordner der App kopieren. Die App findet sie beim Öffnen: „Gefundenes Image einrichten“. Oder „Image auswählen“.
-2. „Tastatur im Gast“ auf Deutsch lassen, „Starten“ tippen. Beim ersten Mal setzt die App den mitgelieferten, schon hochgefahrenen Zustand fort: am PC steht das Anmeldebild nach 8 Sekunden. Klappt das nicht, sagt die App es, und der nächste Start läuft normal. Nach dem Ausschalten im Gast startet PureDarwin immer normal, am PC gut eine Minute. Auf dem iPhone ist beides noch nicht gemessen.
-3. Im Gast ein Passwort für den Benutzer festlegen. Danach erscheint der Desktop.
+2. „Tastatur im Gast“ auf Deutsch lassen, „Starten“ tippen. Beim ersten Mal setzt die App den mitgelieferten, schon hochgefahrenen Zustand fort: am PC steht der Schreibtisch mit Terminal nach rund 10 Sekunden. Klappt das nicht, sagt die App es, und der nächste Start läuft normal. Nach dem Ausschalten im Gast startet PureDarwin immer normal, am PC zwei bis drei Minuten in der QEMU-Version der App. Auf dem iPhone ist beides noch nicht gemessen.
+3. PureDarwin meldet das Konto „user“ ohne Passwort an. Geschützt ist die Sitzung nur durch die Sperre des iPhones.
 4. **Pause machen:** einfach zum Home-Bildschirm wechseln oder auf Pause tippen. Die App speichert die Sitzung, danach steht auf der Startansicht „Fortsetzen“. Die App erst nach etwa 30 Sekunden ganz schließen, vorher ist das Speichern vielleicht nicht fertig.
 5. **Ganz beenden:** im Gast über das Menü ausschalten. Den Ausschaltknopf der App nur im Notfall nehmen, er zieht den Stecker, und dabei können Dateien verloren gehen.
 

@@ -1,11 +1,11 @@
 [
   {
-    "id": "puredarwin-desktop-2026.12.1-3",
+    "id": "puredarwin-desktop-2026.12.1-4",
     "name": "PureDarwin Desktop",
-    "version": "2026.12.1 (3)",
-    "fileName": "puredarwin-desktop-2026.12.1-3.qcow2",
-    "sha256": "92a730c8ee935a44be11268678189d92885fab986e1b138374fb498203eea1c1",
-    "size": 591849136,
+    "version": "2026.12.1 (4)",
+    "fileName": "puredarwin-desktop-2026.12.1-4.qcow2",
+    "sha256": "4b888cf2922bff32176f7463a7b3f1e2f8a801de4cc2a743c36a84ab2d751dc9",
+    "size": 611826228,
     "rawSha256": "7bfc8de69e4a91f5476eb477d329addeda205b1cf501ca238fba70a2e46aa2a2",
     "sessionTemplate": "session-puredarwin-desktop-2026.12.1-2.qcow2",
     "configTemplate": "config-puredarwin-desktop-2026.12.1-2.plist",
@@ -13,14 +13,14 @@
       {
         "name": "efi_vars.fd",
         "offset": 516030464,
-        "size": 75621236,
-        "unpackedSize": 646971392
+        "size": 95592732,
+        "unpackedSize": 808648704
       },
       {
         "name": "puredarwin-session.qcow2",
-        "offset": 591651700,
-        "size": 197436,
-        "unpackedSize": 3932232
+        "offset": 611623196,
+        "size": 203032,
+        "unpackedSize": 4259912
       }
     ]
   },
