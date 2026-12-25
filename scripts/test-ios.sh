@@ -49,6 +49,9 @@ xc test-without-building -resultBundlePath "$OUT/unit.xcresult" -only-testing:UT
   -only-testing:UTMTests-iOS/QemuArgumentsTests $SKIP > "$OUT/sim-test.log" 2>&1 || RC=1
 xcrun simctl boot "$UDID" 2>/dev/null; xcrun simctl bootstatus "$UDID" >/dev/null; xcrun simctl uninstall "$UDID" "$ID"
 if [ -n "$GUEST" ]; then
+  # Konsole des Gasts mitschreiben: startet er von selbst neu, steht der Grund darin
+  T="$(find "$APP" -name "config-$(basename "$GUEST" .qcow2).plist")"; rm -f /tmp/pd-konsole.log
+  /usr/libexec/PlistBuddy -c "Add :QEMU:AdditionalArguments:0 string -serial" -c "Add :QEMU:AdditionalArguments:1 string file:/tmp/pd-konsole.log" "$T" || exit 1
   xcrun simctl install "$UDID" "$APP"
   xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
   DOCS="$(xcrun simctl get_app_container "$UDID" "$ID" data)/Documents"; mkdir -p "$DOCS"; cp "$GUEST" "$DOCS/"
@@ -106,6 +109,10 @@ for r in ui unit guest resume; do
   rm -rf "$OUT/$r.xcresult"
 done
 if [ -n "$GUEST" ]; then
+  cp /tmp/pd-konsole.log "$OUT/konsole.log" 2>/dev/null
+  if [ "$(grep -ac "panic(cpu" "$OUT/konsole.log" 2>/dev/null)" -gt 0 ]; then
+    echo "FAIL Stabilitaet: der Kernel des Gasts ist abgestuerzt"; grep -a -A3 "panic(cpu" "$OUT/konsole.log" | cut -c1-400 | head -20; RC=1
+  fi
   # Text im letzten Bild vor und nach dem Tippen: Eingabezeile da, Befehl und Antwort erst danach, kein Neustart
   python3 - "$OUT/guest-bilder" "$OUT/resume-bilder" > "$OUT/bilder.txt" <<'PY'
 import json, os, sys

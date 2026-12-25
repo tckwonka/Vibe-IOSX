@@ -14,7 +14,7 @@
 			<key>DynamicResolution</key>
 			<false/>
 			<key>Hardware</key>
-			<string>ramfb</string>
+			<string>virtio-gpu-pci</string>
 			<key>NativeResolution</key>
 			<false/>
 			<key>UpscalingFilter</key>
@@ -45,9 +45,9 @@
 		<key>Name</key>
 		<string>PureDarwin</string>
 		<key>Notes</key>
-		<string>PureDarwin Konsole 2026.12.1</string>
+		<string>PureDarwin Desktop 2026.12.1 (5)</string>
 		<key>UUID</key>
-		<string>1BC9F6D7-7B76-504D-98FF-2C5E390F5BF3</string>
+		<string>45F18F3C-15E2-5CC8-B949-C5FE2CF9ED64</string>
 	</dict>
 	<key>Input</key>
 	<dict>

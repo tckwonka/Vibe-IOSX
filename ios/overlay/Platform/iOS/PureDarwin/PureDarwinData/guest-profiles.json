@@ -1,26 +1,26 @@
 [
   {
-    "id": "puredarwin-desktop-2026.12.1-4",
+    "id": "puredarwin-desktop-2026.12.1-5",
     "name": "PureDarwin Desktop",
-    "version": "2026.12.1 (4)",
-    "fileName": "puredarwin-desktop-2026.12.1-4.qcow2",
-    "sha256": "4b888cf2922bff32176f7463a7b3f1e2f8a801de4cc2a743c36a84ab2d751dc9",
-    "size": 611826228,
-    "rawSha256": "7bfc8de69e4a91f5476eb477d329addeda205b1cf501ca238fba70a2e46aa2a2",
-    "sessionTemplate": "session-puredarwin-desktop-2026.12.1-2.qcow2",
-    "configTemplate": "config-puredarwin-desktop-2026.12.1-2.plist",
+    "version": "2026.12.1 (5)",
+    "fileName": "puredarwin-desktop-2026.12.1-5.qcow2",
+    "sha256": "c3a062e9a1e5df696a0755b0b684d0882f1e6e408169d88e38fa2bdacc90329e",
+    "size": 611294364,
+    "rawSha256": "befdc8abccd83f0bd589e7d78b9b7aef08057985f3be6df3dba7162caf2a1fbd",
+    "sessionTemplate": "session-puredarwin-desktop-2026.12.1-5.qcow2",
+    "configTemplate": "config-puredarwin-desktop-2026.12.1-5.plist",
     "state": [
       {
         "name": "efi_vars.fd",
         "offset": 516030464,
-        "size": 95592732,
-        "unpackedSize": 808648704
+        "size": 95061304,
+        "unpackedSize": 815988736
       },
       {
         "name": "puredarwin-session.qcow2",
-        "offset": 611623196,
-        "size": 203032,
-        "unpackedSize": 4259912
+        "offset": 611091768,
+        "size": 202596,
+        "unpackedSize": 4325448
       }
     ]
   },
@@ -36,14 +36,14 @@
     "configTemplate": "config-puredarwin-desktop-2026.12.1-2.plist"
   },
   {
-    "id": "puredarwin-minimal-2026.12.1",
+    "id": "puredarwin-minimal-2026.12.1-2",
     "name": "PureDarwin Konsole",
-    "version": "2026.12.1",
-    "fileName": "puredarwin-minimal-2026.12.1.qcow2",
-    "sha256": "3ebf1197e2e03493849f83af483cf9f22139bde51a3026a0afd62ee2d451943c",
+    "version": "2026.12.1 (2)",
+    "fileName": "puredarwin-minimal-2026.12.1-2.qcow2",
+    "sha256": "3100938c2ecfe270a2875f58b23f043bff8eea3f100ac7fef79a68e339091d9c",
     "size": 129516544,
-    "rawSha256": "52c6f6b67cedbbdb855f596346e07787d203220f37aa6c99675d04825d8e41b2",
-    "sessionTemplate": "session-puredarwin-minimal-2026.12.1.qcow2",
-    "configTemplate": "config-puredarwin-minimal-2026.12.1.plist"
+    "rawSha256": "2d17c5c33912a577efc916dfebd25faacd4a1f02d06e892129ab9c98bb67a653",
+    "sessionTemplate": "session-puredarwin-minimal-2026.12.1-2.qcow2",
+    "configTemplate": "config-puredarwin-minimal-2026.12.1-2.plist"
   }
 ]

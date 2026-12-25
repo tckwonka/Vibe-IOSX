@@ -26,9 +26,9 @@ jobs:
           echo "2004c5a2c70ed3487934f074a4a5595b45a491f86c86ab92e66df589a125adcc  $RUNNER_TEMP/$N.zst" | shasum -a 256 -c -
           zstd -q -d --rm "$RUNNER_TEMP/$N.zst"
           # Der Runner ist langsam: mit den kurzen Sperrzeiten des Originals bricht der Kernel unter Last ab
-          python3 scripts/set_boot_args.py "$RUNNER_TEMP/$N" slto_us=10000000 tlto_us=10000000
+          python3 scripts/set_boot_args.py "$RUNNER_TEMP/$N" slto_us=10000000 tlto_us=10000000 no_lock_timeouts=1
           # Das Profil wird passend zu diesem qemu-img neu erzeugt, weil die Kompression je Version abweichen kann.
-          python3 scripts/make_guest.py --image "$RUNNER_TEMP/$N" --sha256 "$(shasum -a 256 "$RUNNER_TEMP/$N" | cut -d' ' -f1)" --id puredarwin-minimal-2026.12.1 --display ramfb --name "PureDarwin Konsole" --version 2026.12.1 --out "$RUNNER_TEMP/guest"
+          python3 scripts/make_guest.py --image "$RUNNER_TEMP/$N" --sha256 "$(shasum -a 256 "$RUNNER_TEMP/$N" | cut -d' ' -f1)" --id puredarwin-minimal-2026.12.1-2 --display ramfb --name "PureDarwin Konsole" --version "2026.12.1 (2)" --out "$RUNNER_TEMP/guest"
       - name: Bauen und testen
         env: {GH_TOKEN: "${{ github.token }}", DIAG: "${{ inputs.diag }}", ENGINE: "${{ inputs.engine }}"}
         run: ./scripts/test-ios.sh "$RUNNER_TEMP/utm" "$RUNNER_TEMP/out" $(ls "$RUNNER_TEMP"/guest/*.qcow2 2>/dev/null)

@@ -2,7 +2,7 @@
 """Prueft eine IPA auf einem laufenden vphone-Telefon: installieren, starten, Startansicht erkennen, nach 30 s
 noch im Vordergrund. Mit --guest wird zusaetzlich das Gast-Image eingerichtet und PureDarwin gestartet.
 Jeder Schritt endet als PASS, FAIL, BLOCKED oder SKIPPED mit Grund und Dauer. Exit 0 nur, wenn alles PASS ist."""
-import argparse, base64, hashlib, importlib.util, json, sys, time
+import argparse, base64, hashlib, importlib.util, json, plistlib, sys, time
 from pathlib import Path
 
 
@@ -137,12 +137,23 @@ class Run:
         size = {e["name"]: e["size"] for e in self.v.rpc("files.list", {"path": f"{path}/Documents/PureDarwin.utm/Data"})["entries"]}
         assert size["puredarwin-base.qcow2"] > 0.8 * Path(self.a.guest).stat().st_size, "Eingerichtet ist ein anderes Image"
         print(f"Schnellstart: UEFI-Variablen mit Zustand {size['efi_vars.fd'] / 1e6:.0f} MB")
+        if self.a.serial:
+            # Nur zur Fehlersuche: die serielle Konsole des Gasts landet als Datei im App-Ordner und danach im Ergebnis
+            self.v.rpc("apps.terminate", {"bundle_id": self.a.bundle_id}); time.sleep(3)
+            local, remote = self.out / "config.plist", f"{path}/Documents/PureDarwin.utm/config.plist"
+            self.v.get(remote, str(local)); cfg = plistlib.loads(local.read_bytes())
+            cfg["QEMU"]["AdditionalArguments"] = ["-serial", f"file:{path}/Documents/konsole.log"]
+            local.write_bytes(plistlib.dumps(cfg)); self.v.put(str(local), remote)
+            self.v.rpc("apps.launch", {"bundle_id": self.a.bundle_id})
+            self.wait("Startknopf nach Neustart der App", lambda: "pd.start" in self.ids(), 90)
         self.tap("pd.start")
         # Der Verlauf wird als Bilder abgelegt. Ob der Desktop bedienbar ist, entscheidet dieser Schritt nicht.
         for i in range(self.a.guest_minutes * 2):
             time.sleep(30)
             self.shot(f"gast-{i * 30 + 30:04d}s")
             assert self.foreground(), "App ist nicht mehr im Vordergrund"
+            if self.a.serial and i % 4 == 3:
+                self.v.get(f"{path}/Documents/konsole.log", str(self.out / "konsole.log"))
         # Ein schwarzes Bild ist kein Ergebnis. Schwarz mit Werkzeugleiste ergibt ein sehr kleines JPEG.
         sizes = [p.stat().st_size for p in sorted(self.out.glob("gast-*.jpg"))[1:]]
         if max(sizes) < 1.2 * min(sizes):
@@ -156,6 +167,7 @@ def main():
     p.add_argument("--bundle-id", required=True); p.add_argument("--app-dir", required=True)
     p.add_argument("--port", type=int, default=4456); p.add_argument("--out", required=True)
     p.add_argument("--start-id", default="pd.title", help="accessibilityIdentifier der Startansicht")
+    p.add_argument("--serial", action="store_true", help="serielle Konsole des Gasts mitschreiben")
     p.add_argument("--guest"); p.add_argument("--guest-minutes", type=int, default=30)
     r = Run(a := p.parse_args())
     r.step("Pruefsumme der IPA", r.checksum)

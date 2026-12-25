@@ -6,7 +6,7 @@
 , language ? "de"
 , region ? "de_DE"
 , keyboard ? "German"
-, bootArgs ? "debug=0x218 -nogzalloc_mode keepsyms=1 serial=3 gopconsole=1 -noprogress slto_us=10000000 tlto_us=10000000"
+, bootArgs ? "debug=0x218 -nogzalloc_mode keepsyms=1 serial=3 gopconsole=1 -noprogress slto_us=10000000 tlto_us=10000000 no_lock_timeouts=1"
 }:
 let
   packages = (builtins.getFlake flake).packages.x86_64-linux;
