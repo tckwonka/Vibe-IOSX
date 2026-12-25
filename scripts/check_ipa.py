@@ -29,7 +29,10 @@ def main():
     if a.bundle_id:
         assert info["CFBundleIdentifier"] == a.bundle_id, f"Bundle-ID {info['CFBundleIdentifier']}"
     assert info.get("CFBundleSupportedPlatforms") == ["iPhoneOS"], "keine Geraete-App"
-    exe = macho(z.read(root + info["CFBundleExecutable"]))
+    binary = z.read(root + info["CFBundleExecutable"])
+    exe = macho(binary)
+    bad = set(re.findall(rb"<key>(dynamic-codesigning|platform-application|com\.apple\.private\.[\w.-]+)</key>", binary))
+    assert not bad, f"Rechte, mit denen iOS den Start verweigert: {sorted(bad)}"
     assert exe["cpu"] == 0x0100000C and exe["platform"] == 2, f"falsche Plattform {exe}"
     pins = json.load(open(os.path.join(os.path.dirname(__file__), "..", "ios", "upstream.json")))
     fw = [n for n in z.namelist() if n.endswith("/" + pins["firmware"]["name"])]
