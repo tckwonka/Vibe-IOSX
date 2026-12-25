@@ -43,22 +43,26 @@ ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
 xcrun simctl boot "$UDID" 2>/dev/null; xcrun simctl bootstatus "$UDID" >/dev/null; xcrun simctl install "$UDID" "$APP"
 xcrun simctl launch "$UDID" "$ID" >/dev/null 2>&1; sleep 60; xcrun simctl terminate "$UDID" "$ID" 2>/dev/null
 # Erst die Oberflaeche, dann die Einzeltests: diese starten die App ohne Fenster, und iOS merkt sich diese leere Szene
-# Der Simulator bleibt selten schon beim Start der App haengen (Lauf 51715968745: 40 Minuten ohne Zeile). Dann nach 12 Minuten
-# abbrechen und genau einmal wiederholen. Ein fehlgeschlagener Test wird nicht wiederholt.
-for n in 1 2; do
-  rm -rf "$OUT/ui.xcresult"; rm -f "$OUT/haengt"
-  xc test-without-building -resultBundlePath "$OUT/ui.xcresult" -only-testing:UTMUITests-iOS/PureDarwinUITests/testHomeScreenAndAdvancedSettings \
-    > "$OUT/sim-ui.log" 2>&1 & P=$!
-  ( for _ in $(seq 72); do sleep 10; kill -0 $P 2>/dev/null || exit; done; touch "$OUT/haengt"; pkill -9 -f "ui.xcresult" ) & W=$!
-  wait $P; R=$?; wait $W
-  [ -f "$OUT/haengt" ] || { [ $R = 0 ] || RC=1; break; }
-  echo "Simulator haengt beim Test der Oberflaeche, Anlauf $n abgebrochen"; cp "$OUT/sim-ui.log" "$OUT/sim-ui-haengt-$n.log"
-  [ $n = 2 ] && { echo "BLOCKED Oberflaeche: Simulator haengt zweimal"; RC=1; }
-  xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" >/dev/null
-done
-rm -f "$OUT/haengt"
-xc test-without-building -resultBundlePath "$OUT/unit.xcresult" -only-testing:UTMTests-iOS/PureDarwinTests \
-  -only-testing:UTMTests-iOS/QemuArgumentsTests $SKIP > "$OUT/sim-test.log" 2>&1 || RC=1
+# Der Simulator bleibt manchmal schon beim Start der App haengen (Laeufe 51715968745 und 51732194447: eine Stunde ohne Zeile).
+# Dann nach der Frist abbrechen, Auslastung und Aufrufstapel der App sichern und genau einmal wiederholen.
+# Ein fehlgeschlagener Test wird nicht wiederholt.
+run() { # run <name> <minuten> <protokoll> <weitere Angaben fuer xcodebuild>
+  local name=$1 min=$2 log=$3 n P W R; shift 3
+  for n in 1 2; do
+    rm -rf "$OUT/$name.xcresult"; rm -f "$OUT/haengt"
+    xc test-without-building -resultBundlePath "$OUT/$name.xcresult" "$@" > "$OUT/$log" 2>&1 & P=$!
+    ( for _ in $(seq $((min * 6))); do sleep 10; kill -0 $P 2>/dev/null || exit; done; touch "$OUT/haengt"
+      { uptime; ps -Ao pcpu,etime,comm -r | head -15; sample "$(pgrep -nx UTM)" 5; } > "$OUT/haengt-$name-$n.txt" 2>&1
+      pkill -9 -f "$name.xcresult" ) & W=$!
+    wait $P; R=$?; wait $W
+    [ -f "$OUT/haengt" ] || { [ $R = 0 ] || RC=1; return; }
+    rm -f "$OUT/haengt"; cp "$OUT/$log" "$OUT/haengt-$name-$n.log"; echo "Simulator haengt bei $name, Anlauf $n nach $min Minuten abgebrochen"
+    xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" >/dev/null
+  done
+  echo "BLOCKED $name: Simulator haengt zweimal"; exit 1
+}
+run ui 12 sim-ui.log -only-testing:UTMUITests-iOS/PureDarwinUITests/testHomeScreenAndAdvancedSettings
+run unit 12 sim-test.log -only-testing:UTMTests-iOS/PureDarwinTests -only-testing:UTMTests-iOS/QemuArgumentsTests $SKIP
 xcrun simctl boot "$UDID" 2>/dev/null; xcrun simctl bootstatus "$UDID" >/dev/null; xcrun simctl uninstall "$UDID" "$ID"
 if [ -n "$GUEST" ]; then
   # Konsole des Gasts mitschreiben: startet er von selbst neu, steht der Grund darin
