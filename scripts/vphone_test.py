@@ -155,8 +155,8 @@ class Run:
             if self.a.serial and i % 4 == 3:
                 self.v.get(f"{path}/Documents/konsole.log", str(self.out / "konsole.log"))
         # Ein schwarzes Bild ist kein Ergebnis. Schwarz mit Werkzeugleiste ergibt ein sehr kleines JPEG.
-        sizes = [p.stat().st_size for p in sorted(self.out.glob("gast-*.jpg"))[1:]]
-        if max(sizes) < 1.2 * min(sizes):
+        # Ein stehendes Bild ist mit dem Schnellstart normal, deshalb zaehlt die Groesse und nicht die Aenderung.
+        if max(p.stat().st_size for p in self.out.glob("gast-*.jpg")) < 60000:
             raise Blocked(f"App laeuft mit Gast, das Bild blieb {self.a.guest_minutes} Minuten schwarz")
         return "Gast zeigt ein Bild, Inhalt am Foto pruefen"
 
